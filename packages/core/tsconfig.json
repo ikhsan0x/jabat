@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"],
+    // No Node types: this package must also run in browsers and React Native.
+    "types": []
+  },
+  "include": ["src", "test"]
+}

@@ -1,0 +1,70 @@
+{
+  "description": "Fixed values for checking an implementation of the Jabat protocol, version 1. The key pairs are the public examples from RFC 7748, section 6.1. Never use them for anything else.",
+  "topic": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "relayUrl": "wss://relay.example/v1",
+  "app": {
+    "secretKey": "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a",
+    "publicKey": "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a"
+  },
+  "wallet": {
+    "secretKey": "5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb",
+    "publicKey": "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f"
+  },
+  "uri": "jabat:000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f@1?relay=wss%3A%2F%2Frelay.example%2Fv1&key=8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a",
+  "sharedSecret": "4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742",
+  "appToWalletKey": "60dd9f20812abd10e041a71e3e9a3ce31c4253af50ed0e7c7e4335998cf30d93",
+  "walletToAppKey": "e1904fe6ebee344b83cf5c25bd33958a3c357a8b6d2d1a830de75841f7f162d0",
+  "envelopes": [
+    {
+      "from": "wallet",
+      "message": {
+        "type": "hello"
+      },
+      "envelope": {
+        "seq": 0,
+        "box": "0a2b0dde256b9536d2226615024abb298c590ef6265f1c97505ff40229b6bcca4a49388cc642a6d17d3077ec45f1e405a3661b532d398969",
+        "key": "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f"
+      }
+    },
+    {
+      "from": "app",
+      "message": {
+        "type": "proposal",
+        "metadata": {
+          "name": "Example",
+          "url": "https://app.example"
+        },
+        "chains": ["eip155:1"]
+      },
+      "envelope": {
+        "seq": 0,
+        "box": "42fa9795e1ecc6de6bfb4e19b9bc1b0760eddc74d29fcf839a325322a76a6d7fccd0c9d93cbe165baa2d2e176ea3929dfb9fd05bca831f8e46ca9e265d58bdf3f1f224c480c98983fa9c8050882120cc8fa2fcf265eb352d52a8a076413c0f2e8d4dea6c9a0f6c81e4217083ebc2f7311cf2bea66c73aa9170131c3422b436f49334f024480808123e75c4"
+      }
+    },
+    {
+      "from": "wallet",
+      "message": {
+        "type": "approve",
+        "accounts": ["eip155:1:0x1111111111111111111111111111111111111111"]
+      },
+      "envelope": {
+        "seq": 1,
+        "box": "0f3f2e2d1b87d9e638b4bc832127d65f25b41927b1aa6acb552f374e8772edee8fb884fd828ad85ec08d09a09f618c600fe620fc5eee8cc8132f7ebc5a1e295fafdf3571a498c50b346ca0802026caa69d2ce7b78fde7498c05843168505c5e7ce87576c4096c61e76706a6d3250944d84f95e75d415512db925297692"
+      }
+    },
+    {
+      "from": "app",
+      "message": {
+        "type": "request",
+        "id": 0,
+        "chainId": "eip155:1",
+        "method": "personal_sign",
+        "params": ["0x48656c6c6f", "0x1111111111111111111111111111111111111111"]
+      },
+      "envelope": {
+        "seq": 1,
+        "box": "badcd8e3ab86973733b8817eb3506af8aaf25f453d4e9531335d4696c6f1be635f9047c92e1140dafe15b66132ed78cffb919b5715287e692e80a4fec29b4c5e2f8ccadb5d6f6df3efb822fe4e2bb125ab2a6406c603b0f81c3cb380d8bafe34530cf518c67743f9050f365e4100826bacc6b8a2dd66dd68b0b19432fdef2f0b6a365e7762ad68374479c7b230b55e7288f38e39f361c4dc1d3377c804225a0163ddbfcd0e811bb0ae9829d5db2de1bb5f539df19dc2"
+      }
+    }
+  ]
+}

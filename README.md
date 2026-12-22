@@ -1,1 +1,94 @@
-# jabat
+# Jabat
+
+An open protocol and SDK for connecting crypto wallets to apps.
+
+_Jabat_ comes from _jabat tangan_, Indonesian for "handshake": the app and the wallet greet each
+other directly, and whoever carries the messages cannot read them.
+
+> [!WARNING]
+> Jabat is experimental. The protocol may still change, and nobody has audited it. Do not use it
+> to protect real funds yet.
+
+## What it does
+
+- **QR code and deep link pairing** between an app and any wallet that supports Jabat.
+- **Browser extension wallets** through [EIP-6963](https://eips.ethereum.org/EIPS/eip-6963),
+  behind the same `Session` interface.
+- **End-to-end encryption.** Relays forward messages that they cannot read.
+- **Self-hosting.** The relay is a single small process without a database.
+
+## Packages
+
+| Package                          | For                                                          |
+| -------------------------------- | ------------------------------------------------------------ |
+| [`@jabat/core`](packages/core)   | Apps and wallets, in any JavaScript runtime with `WebSocket` |
+| [`@jabat/react`](packages/react) | React apps: hook, connect button and modal                   |
+| [`@jabat/relay`](packages/relay) | Running a relay                                              |
+
+The packages are not on npm yet. To try them, run the demo.
+
+## Try the demo
+
+You need Node.js 22.18 or later and [pnpm](https://pnpm.io).
+
+```bash
+pnpm install
+```
+
+```bash
+pnpm demo
+```
+
+This starts a relay, an example app and a demo wallet. Open both pages, copy the link from the
+app's connect window, and paste it into the wallet.
+
+## Use it in a React app
+
+```tsx
+import { ConnectButton, JabatProvider, useJabat } from "@jabat/react";
+import "@jabat/react/styles.css";
+
+const config = {
+  relayUrl: "wss://relay.example.com",
+  metadata: { name: "My app", url: "https://app.example.com" },
+  chains: ["eip155:1"],
+};
+
+export function App() {
+  return (
+    <JabatProvider config={config}>
+      <ConnectButton />
+      <Account />
+    </JabatProvider>
+  );
+}
+
+function Account() {
+  const { status, accounts } = useJabat();
+  return status === "connected" ? <p>{accounts[0]}</p> : null;
+}
+```
+
+Without React, use `createPairing` from [`@jabat/core`](packages/core).
+
+## Add it to a wallet
+
+Read [docs/WALLETS.md](docs/WALLETS.md). Wallets that are not written in JavaScript can implement
+[docs/PROTOCOL.md](docs/PROTOCOL.md) and check themselves against
+[docs/test-vectors.json](docs/test-vectors.json).
+
+## Not there yet
+
+- Resuming a session after the connection drops. Today the session ends, so a mobile wallet has to
+  stay in the foreground.
+- Rate limiting in the relay, which a public relay needs.
+- An independent security audit.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities as described in
+[SECURITY.md](SECURITY.md), not in a public issue.
+
+## License
+
+[MIT](LICENSE)

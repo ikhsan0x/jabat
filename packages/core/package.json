@@ -1,0 +1,39 @@
+{
+  "name": "@jabat/core",
+  "version": "0.0.0",
+  "description": "Open protocol and SDK for connecting crypto wallets to apps.",
+  "keywords": [
+    "wallet",
+    "web3",
+    "dapp",
+    "connect",
+    "e2ee"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./dist/index.js",
+    "./protocol": "./dist/protocol.js",
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@noble/ciphers": "^2.5.0",
+    "@noble/curves": "^2.5.1",
+    "@noble/hashes": "^2.5.1"
+  }
+}

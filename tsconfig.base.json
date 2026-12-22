@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "verbatimModuleSyntax": true,
+    "isolatedDeclarations": true,
+    "declaration": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    // Resolve workspace packages to source, so typechecking needs no prior build.
+    "paths": {
+      "@jabat/core": ["./packages/core/src/index.ts"],
+      "@jabat/core/protocol": ["./packages/core/src/protocol.ts"],
+      "@jabat/react": ["./packages/react/src/index.ts"],
+      "@jabat/relay": ["./packages/relay/src/index.ts"]
+    }
+  }
+}
