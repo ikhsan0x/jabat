@@ -1,6 +1,6 @@
 # @jabat/core
 
-The [Jabat](../../README.md) protocol, for apps and wallets. Experimental and not audited.
+The [Jabat](https://github.com/ikhsan0x/jabat) protocol, for apps and wallets. Experimental and not audited.
 
 ## In an app
 
@@ -26,6 +26,14 @@ const signature = await session.request({
 `watchInjectedWallets` and `connectInjected` open the same kind of session with a browser
 extension wallet.
 
+For viem, ethers and other Ethereum libraries, turn a session into an EIP-1193 provider:
+
+```ts
+import { createEthereumProvider } from "@jabat/core";
+
+const provider = createEthereumProvider(session);
+```
+
 The session ends when either side disconnects, or after seven days. A lost connection does not end it. To
 keep it across reloads, store what `session.save()` returns and pass it to `resumeAppSession` later:
 
@@ -42,7 +50,7 @@ wallet, which the user still has to approve.
 
 ## In a wallet
 
-See [docs/WALLETS.md](../../docs/WALLETS.md).
+See [docs/WALLETS.md](https://github.com/ikhsan0x/jabat/blob/main/docs/WALLETS.md).
 
 ## Errors
 

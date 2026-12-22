@@ -1,0 +1,48 @@
+{
+  "name": "@jabat/wagmi",
+  "version": "0.1.0",
+  "description": "wagmi connector for Jabat.",
+  "keywords": [
+    "wallet",
+    "web3",
+    "wagmi",
+    "viem",
+    "connector"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/ikhsan0x/jabat/tree/main/packages/wagmi#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ikhsan0x/jabat.git",
+    "directory": "packages/wagmi"
+  },
+  "bugs": "https://github.com/ikhsan0x/jabat/issues",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./dist/index.js",
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@jabat/core": "workspace:^"
+  },
+  "peerDependencies": {
+    "@wagmi/core": "^2.14.0 || ^3.0.0",
+    "viem": "2.x"
+  },
+  "devDependencies": {
+    "@wagmi/core": "^3.6.10",
+    "viem": "^2.58.15"
+  }
+}

@@ -1,0 +1,40 @@
+name: Release
+
+# Publishes to npm when a version tag is pushed. See RELEASING.md.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  # Lets npm verify that this workflow is a trusted publisher, so that no token is needed.
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: npm install --global npm@latest
+      - name: Publish the packages that are not on npm yet
+        run: |
+          for directory in packages/*; do
+            name=$(node -p "require('./$directory/package.json').name")
+            version=$(node -p "require('./$directory/package.json').version")
+            if npm view "$name@$version" version > /dev/null 2>&1; then
+              echo "$name@$version is on npm already"
+              continue
+            fi
+            # pnpm replaces the workspace versions. npm knows how to prove who publishes.
+            (cd "$directory" && pnpm pack --pack-destination "$RUNNER_TEMP/packages")
+            npm publish "$RUNNER_TEMP"/packages/*.tgz --access public
+            rm "$RUNNER_TEMP"/packages/*.tgz
+          done

@@ -1,6 +1,6 @@
 # @jabat/relay
 
-Delivers encrypted [Jabat](../../README.md) messages between apps and wallets. While the receiver is
+Delivers encrypted [Jabat](https://github.com/ikhsan0x/jabat) messages between apps and wallets. While the receiver is
 away, it keeps a message in memory for minutes, or for 24 hours at most. It cannot read messages, stores
 nothing on disk and writes no logs about its clients. Experimental and not audited.
 

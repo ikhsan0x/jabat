@@ -1,6 +1,6 @@
 # @jabat/react
 
-React bindings for [Jabat](../../README.md). Experimental and not audited.
+React bindings for [Jabat](https://github.com/ikhsan0x/jabat). Experimental and not audited.
 
 - `JabatProvider` holds the connection. It reads `config` once, when it mounts.
 - `useJabat()` returns `status`, `session`, `accounts`, `uri`, `wallets` and `error`, and the

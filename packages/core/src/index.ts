@@ -8,6 +8,12 @@ export {
 } from "./app.ts";
 export { JabatError, type JabatErrorCode, RpcError, RpcErrorCode } from "./errors.ts";
 export {
+  createEthereumProvider,
+  type EthereumProvider,
+  type EthereumProviderEvents,
+  type EthereumProviderOptions,
+} from "./ethereum-provider.ts";
+export {
   type ConnectInjectedOptions,
   connectInjected,
   type Eip1193Provider,

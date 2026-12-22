@@ -1,6 +1,6 @@
 {
   "name": "@jabat/core",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Open protocol and SDK for connecting crypto wallets to apps.",
   "keywords": [
     "wallet",
@@ -10,6 +10,13 @@
     "e2ee"
   ],
   "license": "MIT",
+  "homepage": "https://github.com/ikhsan0x/jabat/tree/main/packages/core#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ikhsan0x/jabat.git",
+    "directory": "packages/core"
+  },
+  "bugs": "https://github.com/ikhsan0x/jabat/issues",
   "type": "module",
   "sideEffects": false,
   "exports": {

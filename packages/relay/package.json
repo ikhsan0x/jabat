@@ -1,6 +1,6 @@
 {
   "name": "@jabat/relay",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Self-hostable relay that forwards encrypted Jabat messages.",
   "keywords": [
     "wallet",
@@ -9,6 +9,13 @@
     "websocket"
   ],
   "license": "MIT",
+  "homepage": "https://github.com/ikhsan0x/jabat/tree/main/packages/relay#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ikhsan0x/jabat.git",
+    "directory": "packages/relay"
+  },
+  "bugs": "https://github.com/ikhsan0x/jabat/issues",
   "type": "module",
   "exports": {
     ".": "./dist/index.js",

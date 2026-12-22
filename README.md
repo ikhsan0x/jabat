@@ -26,6 +26,7 @@ other directly, and whoever carries the messages cannot read them.
 | -------------------------------- | ------------------------------------------------------------ |
 | [`@jabat/core`](packages/core)   | Apps and wallets, in any JavaScript runtime with `WebSocket` |
 | [`@jabat/react`](packages/react) | React apps: hook, connect button and modal                   |
+| [`@jabat/wagmi`](packages/wagmi) | Apps that use wagmi: connector                               |
 | [`@jabat/relay`](packages/relay) | Running a relay                                              |
 
 The packages are not on npm yet. To try them, run the demo.
@@ -73,7 +74,8 @@ function Account() {
 }
 ```
 
-Without React, use `createPairing` from [`@jabat/core`](packages/core).
+With wagmi, add the connector from [`@jabat/wagmi`](packages/wagmi). Without either, use `createPairing` from
+[`@jabat/core`](packages/core), and `createEthereumProvider` for viem or ethers.
 
 ## Add it to a wallet
 

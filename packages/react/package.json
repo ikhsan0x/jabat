@@ -1,6 +1,6 @@
 {
   "name": "@jabat/react",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "React bindings for Jabat.",
   "keywords": [
     "wallet",
@@ -9,6 +9,13 @@
     "hooks"
   ],
   "license": "MIT",
+  "homepage": "https://github.com/ikhsan0x/jabat/tree/main/packages/react#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ikhsan0x/jabat.git",
+    "directory": "packages/react"
+  },
+  "bugs": "https://github.com/ikhsan0x/jabat/issues",
   "type": "module",
   "sideEffects": [
     "**/*.css"

@@ -20,6 +20,7 @@
       "@jabat/core": ["./packages/core/src/index.ts"],
       "@jabat/core/protocol": ["./packages/core/src/protocol.ts"],
       "@jabat/react": ["./packages/react/src/index.ts"],
+      "@jabat/wagmi": ["./packages/wagmi/src/index.ts"],
       "@jabat/relay": ["./packages/relay/src/index.ts"]
     }
   }

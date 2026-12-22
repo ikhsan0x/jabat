@@ -3,3 +3,4 @@ packages:
   - examples/*
 minimumReleaseAgeExclude:
   - vite@8.4.5
+  - viem@2.58.15
