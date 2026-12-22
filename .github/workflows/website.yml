@@ -1,0 +1,46 @@
+name: Website
+
+# Publishes the demo and the documentation. Needs the secrets CLOUDFLARE_API_TOKEN and
+# CLOUDFLARE_ACCOUNT_ID, and does nothing without them. See website/README.md.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**/*.md"
+      - "examples/react-app/**"
+      - "packages/core/**"
+      - "packages/react/**"
+      - "website/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/website.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: website
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm website
+      - name: Deploy
+        working-directory: website
+        # Only this step can see the token.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::notice::Not deployed, because there is no CLOUDFLARE_API_TOKEN"
+            exit 0
+          fi
+          pnpm dlx wrangler@4.177.0 deploy

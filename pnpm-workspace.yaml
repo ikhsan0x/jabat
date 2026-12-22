@@ -1,6 +1,8 @@
 packages:
   - packages/*
   - examples/*
+  - website
 minimumReleaseAgeExclude:
   - vite@8.4.5
   - viem@2.58.15
+  - marked@18.4.4

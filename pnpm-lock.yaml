@@ -310,6 +310,18 @@ importers:
         specifier: ^2.58.15
         version: 2.58.15(typescript@7.1.2)
 
+  website:
+    devDependencies:
+      '@jabat/example-react-app':
+        specifier: workspace:*
+        version: link:../examples/react-app
+      highlight.js:
+        specifier: ^11.13.0
+        version: 11.13.0
+      marked:
+        specifier: ^18.4.4
+        version: 18.4.4
+
 packages:
 
   '@adraffy/ens-normalize@1.11.1':
@@ -1025,6 +1037,10 @@ packages:
     resolution: {integrity: sha512-GJFyXMzBJ0PsoY25fwFlo/M8emO5n0w5U6GO3bCFD/5mwuxxOwptAacGM4seBPEe3A7pATofYDbdjB/xNtXTFw==}
     engines: {node: '>=20.20.0'}
 
+  highlight.js@11.13.0:
+    resolution: {integrity: sha512-eyn4tCkC3kKevzvqd8cCxa2q32BRvWj9unB3+4X+2O1JYYuet+bOcKi5eSmnj/T4efffovvinVoYZa0qO/PgQw==}
+    engines: {node: '>=20.0.0'}
+
   hookable@6.1.2:
     resolution: {integrity: sha512-+abwxtiEA52GCVIsQqut3S/uKTbUwYIp4Pe/vv+6py5XiXBCqMZHg6pA6Y5qhgLSEys0/cYuPbO0z1QFj5ZCmg==}
 
@@ -1165,6 +1181,11 @@ packages:
 
   magic-string@1.5.2:
     resolution: {integrity: sha512-2qRBu+k3e4ZLm5+37y3SCuyZTKnb0wu+yl31AHzCOS18Ys4KU4KRhcVb07LEGwiU7biGuHR1Bc6bWlovOUByaA==}
+
+  marked@18.4.4:
+    resolution: {integrity: sha512-ckL5Z3LCJOwBqkBvc8CyXeLTQEuudO3UPs7aqAt//ffRQX8vsX/T5aIHmyl4ppMXUwQbZCRzGCQVtlYRgPbGkA==}
+    engines: {node: '>= 20'}
+    hasBin: true
 
   mipd@0.0.7:
     resolution: {integrity: sha512-aAPZPNDQ3uMTdKbuO2YmAw2TxLHO0moa4YKAyETM/DTj5FloZo+a+8tU+iv4GmW+sOxKLSRwcSFuczk+Cpt6fg==}
@@ -2117,6 +2138,8 @@ snapshots:
     dependencies:
       resolve-pkg-maps: 1.0.0
 
+  highlight.js@11.13.0: {}
+
   hookable@6.1.2: {}
 
   html-encoding-sniffer@7.0.0(@noble/hashes@2.5.1):
@@ -2237,6 +2260,8 @@ snapshots:
   magic-string@1.5.2:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  marked@18.4.4: {}
 
   mipd@0.0.7(typescript@7.1.2):
     optionalDependencies:

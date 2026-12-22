@@ -177,8 +177,7 @@ sender, showing a request to the user twice, and taking the place of either peer
 
 **Not protected:**
 
-- **Phishing.** The `metadata` is whatever the app claims. A wallet must show it as unverified. Anyone can
-  also show their own QR code on a website that imitates another.
+- **Phishing.** The `metadata` is whatever the app claims. A wallet must show it as unverified. See below.
 - **A URI that leaks during the pairing.** See above.
 - **A stolen session secret.** Both sides store it. Whoever has it can read the messages of that session,
   also earlier ones they recorded, and can send requests. The user still has to approve each request. In a
@@ -189,6 +188,23 @@ sender, showing a request to the user twice, and taking the place of either peer
 - **A malicious URI's relay.** The wallet connects to the relay that the URI names, which reveals its IP
   address to that server.
 - **The push service.** It learns when a message waits for a device, but not from which app.
+
+### Why there is no "verified" badge
+
+It is tempting to let something vouch for the app's domain. None of the ways to do that would tell the truth
+when it matters:
+
+- **The relay** sees the `Origin` header that browsers send. But the app chooses the relay, so a phishing
+  site can bring one that vouches for it, and any program that is not a browser can send any `Origin`.
+- **A key or a file on the app's domain** does not help either. Everything a website sends to browsers can be
+  copied, and a service that signs for the website signs for whoever asks.
+- **A genuine QR code** can be passed on. An attacker opens the real website, shows its code on a page of
+  their own, and the victim's wallet connects to the attacker's browser. Every check of the domain would
+  pass.
+
+A badge would make people trust exactly the sites that went to the trouble of faking it. So wallets should show
+the domain as a claim that the user can compare with their address bar, and put their effort where it counts:
+in showing what a signature does. [WALLETS.md](WALLETS.md#keep-your-users-safe) has the details.
 
 ## Test vectors
 

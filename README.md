@@ -9,6 +9,8 @@ other directly, and whoever carries the messages cannot read them.
 > Jabat is experimental. The protocol may still change, and nobody has audited it. Do not use it
 > to protect real funds yet.
 
+**[Documentation](https://jabat.kevincode.space/docs/)** · **[Demo](https://jabat.kevincode.space)**
+
 ## What it does
 
 - **QR code and deep link pairing** between an app and any wallet that supports Jabat.
@@ -19,7 +21,7 @@ other directly, and whoever carries the messages cannot read them.
 - **End-to-end encryption.** Relays forward messages that they cannot read.
 - **Sessions that last.** Users stay connected for up to seven days, through lost connections, reloads and
   restarts. App and wallet can be on the same phone.
-- **Self-hosting.** The relay is a single small process without a database.
+- **Self-hosting.** The relay is a single small process. Give it a Redis if you want to run several.
 
 ## Packages
 

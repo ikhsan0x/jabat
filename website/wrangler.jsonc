@@ -1,0 +1,7 @@
+{
+  "name": "jabat-demo",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" },
+  "routes": [{ "pattern": "jabat.kevincode.space", "custom_domain": true }],
+  "workers_dev": false
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@jabat/website",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@jabat/example-react-app": "workspace:*",
+    "highlight.js": "^11.13.0",
+    "marked": "^18.4.4"
+  }
+}

@@ -19,8 +19,4 @@ repository, and serve `examples/react-app/dist` with any web server:
 pnpm build && pnpm --filter @jabat/example-react-app build
 ```
 
-The hosted copy is on Cloudflare Workers, and is updated by hand:
-
-```bash
-pnpm dlx wrangler@4 deploy --name jabat-demo --assets examples/react-app/dist --domain jabat.kevincode.space --compatibility-date 2026-12-01
-```
+The hosted copy is part of the [website](../../website).

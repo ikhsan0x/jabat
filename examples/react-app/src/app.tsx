@@ -41,7 +41,10 @@ function App(): ReactElement {
       </header>
       {status === "connected" ? <SignMessage /> : <Instructions />}
       <footer>
-        <a href="https://github.com/ikhsan0x/jabat">Source code</a>
+        <span>
+          <a href="https://jabat.kevincode.space/docs/">Documentation</a> ·{" "}
+          <a href="https://github.com/ikhsan0x/jabat">Source code</a>
+        </span>
         <span>Experimental and not audited. Do not use it with real funds.</span>
       </footer>
     </main>

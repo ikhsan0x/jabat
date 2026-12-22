@@ -4,12 +4,12 @@ Jabat is experimental and not audited. Do not ship it to users with real funds y
 
 ## Which way to go
 
-| Your wallet                       | What to do                                                                                                                                             |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Browser extension                 | Announce yourself through [EIP-6963](https://eips.ethereum.org/EIPS/eip-6963), and Jabat apps find you. For pairing by link as well, use `@jabat/core` |
-| Web or desktop with JavaScript    | Use `@jabat/core`                                                                                                                                      |
-| React Native                      | Use `@jabat/core`, and load a `crypto.getRandomValues` polyfill first. Not tested yet                                                                  |
-| Flutter, Swift, Kotlin and others | Implement [PROTOCOL.md](PROTOCOL.md) and check it against [test-vectors.json](test-vectors.json)                                                       |
+| Your wallet                       | What to do                                                                                                                                                                                                                                                   |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Browser extension                 | Announce yourself through [EIP-6963](https://eips.ethereum.org/EIPS/eip-6963) for Ethereum, or the [Wallet Standard](https://github.com/wallet-standard/wallet-standard) for Solana, and Jabat apps find you. For pairing by link as well, use `@jabat/core` |
+| Web or desktop with JavaScript    | Use `@jabat/core`                                                                                                                                                                                                                                            |
+| React Native                      | Use `@jabat/core`, and load a `crypto.getRandomValues` polyfill first. Not tested yet                                                                                                                                                                        |
+| Flutter, Swift, Kotlin and others | Implement [PROTOCOL.md](PROTOCOL.md) and check it against [test-vectors.json](test-vectors.json)                                                                                                                                                             |
 
 ## With `@jabat/core`
 
@@ -100,7 +100,15 @@ app chooses the relay, so treat notifications as a convenience.
 
 ## Keep your users safe
 
-- **Treat `metadata` as a claim.** Show the app's name and URL as unverified.
+- **Treat `metadata` as a claim.** Show the app's name and URL as unverified, next to a question the user can
+  answer: "Is this the address in your browser?" Do not show a check mark. The protocol explains
+  [why nothing can vouch for an app](PROTOCOL.md#why-there-is-no-verified-badge).
+- **Say what a signature does.** Decode transactions and typed data, show who gets what, and warn about
+  unlimited approvals. This protects people even when they are on the wrong website.
+- **Compare the domain in what they sign.** Sign-in messages ([EIP-4361](https://eips.ethereum.org/EIPS/eip-4361))
+  name the website they are for. Warn if it is not the one in `metadata.url`: someone may be signing in to
+  another website in your user's name.
+- **Know the bad ones.** A list of reported phishing sites catches what the user does not.
 - **Ask for every signature.** `onRequest` runs for whatever the app sends. Never sign from it without
   showing the user what they sign.
 - **List the methods you support** and refuse all others with code 4200.

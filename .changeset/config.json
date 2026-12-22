@@ -7,5 +7,5 @@
   "fixed": [["@jabat/core", "@jabat/react", "@jabat/relay", "@jabat/wagmi"]],
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": ["@jabat/example-react-app"]
+  "ignore": ["@jabat/example-react-app", "@jabat/website"]
 }
