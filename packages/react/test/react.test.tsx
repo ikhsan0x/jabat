@@ -274,14 +274,15 @@ describe("extension wallets", () => {
 
 describe("the passkey wallet", () => {
   const url = "https://wallet.example/open";
-  const popup = { focus: vi.fn() };
-  const open = vi.fn((_url: URL, _name: string, _features: string): object | null => popup);
+  const popup = { focus: vi.fn(), location: { href: "about:blank" } };
+  const open = vi.fn((_url: string, _name: string, _features: string): object | null => popup);
   /** What the wallet found after the # when its window opened last. */
-  const opened = () => String(open.mock.lastCall?.[0]).split("#")[1] ?? "";
+  const opened = () => popup.location.href.split("#")[1] ?? "";
 
   beforeEach(() => {
     open.mockClear();
     open.mockImplementation(() => popup);
+    popup.location.href = "about:blank";
     vi.stubGlobal("open", open);
     config = { ...config, passkeyWallet: { name: "Finger", url } };
   });
@@ -312,7 +313,7 @@ describe("the passkey wallet", () => {
     const scannable = await openModal();
     fireEvent.click(screen.getByRole("button", { name: /Fingerprint or face/ }));
     await screen.findByText("Continue in the other window");
-    expect(String(open.mock.lastCall?.[0]).startsWith(`${url}#jabat:`)).toBe(true);
+    expect(popup.location.href.startsWith(`${url}#jabat:`)).toBe(true);
     expect(opened()).toBe(latest.uri);
     expect(opened()).not.toBe(scannable);
     fireEvent.click(screen.getByRole("button", { name: "Open it again" }));
@@ -344,6 +345,8 @@ describe("the passkey wallet", () => {
         }),
     );
     expect(latest.walletWindow).toBe("closed");
+    // The wallet closed its window, so the browser opens an empty one.
+    popup.location.href = "about:blank";
     const signature = latest.session?.request({ chainId: "eip155:1", method: "personal_sign" });
     await waitFor(() => expect(latest.walletWindow).toBe("opened"));
     expect(opened()).toBe("request");
@@ -353,6 +356,35 @@ describe("the passkey wallet", () => {
     await waitFor(() => expect(latest.walletWindow).toBe("closed"));
   });
 
+  it("never loads a wallet again that is open, because that could lose the request", async () => {
+    render(<App />);
+    await connect();
+    const sign = () => latest.session?.request({ chainId: "eip155:1", method: "personal_sign" });
+    popup.location.href = `${url}/after-a-redirect`;
+    popup.focus.mockClear();
+    await expect(sign()).resolves.toBe("signed");
+    expect(popup.location.href).toBe(`${url}/after-a-redirect`);
+    expect(popup.focus).toHaveBeenCalled();
+
+    // Browsers hide the address of another website.
+    const navigate = vi.fn();
+    const foreign = {
+      focus: vi.fn(),
+      location: {
+        get href(): string {
+          throw new DOMException("Blocked", "SecurityError");
+        },
+        set href(value: string) {
+          navigate(value);
+        },
+      },
+    };
+    open.mockReturnValue(foreign);
+    await expect(sign()).resolves.toBe("signed");
+    expect(navigate).not.toHaveBeenCalled();
+    expect(foreign.focus).toHaveBeenCalled();
+  });
+
   it("explains a request whose window was blocked", async () => {
     render(<App />);
     await connect(() => new Promise(() => {}));
@@ -360,6 +392,7 @@ describe("the passkey wallet", () => {
     void latest.session?.request({ chainId: "eip155:1", method: "personal_sign" }).catch(() => {});
     const button = await screen.findByRole("button", { name: "Open wallet" });
     open.mockReturnValue(popup);
+    popup.location.href = "about:blank";
     fireEvent.click(button);
     expect(opened()).toBe("request");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

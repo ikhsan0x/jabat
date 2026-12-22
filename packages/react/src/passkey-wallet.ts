@@ -29,9 +29,23 @@ export function openWalletWindow(wallet: PasskeyWallet, hash: string): boolean {
   const top = Math.round(window.screenY + (window.outerHeight - HEIGHT) / 3);
   // Phones ignore the size, and open a tab.
   const features = `popup,width=${WIDTH},height=${HEIGHT},left=${left},top=${top}`;
-  const opened = window.open(url, WINDOW_NAME, features);
-  opened?.focus();
-  return opened !== null;
+  // Without an address, a window that is open already keeps its page.
+  const opened = window.open("", WINDOW_NAME, features);
+  if (!opened) return false;
+  // A wallet that is open gets the request through the relay. To load its page again now could lose
+  // the request, because the old page may have received it a moment ago.
+  if (hash !== "request" || isBlank(opened)) opened.location.href = url.href;
+  opened.focus();
+  return true;
+}
+
+function isBlank(opened: Window): boolean {
+  try {
+    return opened.location.href === "about:blank";
+  } catch {
+    // Browsers do not let an app read the address of another website, so the wallet is there.
+    return false;
+  }
 }
 
 /** Browsers only open windows right after a click. Older ones do not say whether it is too late. */

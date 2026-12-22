@@ -105,11 +105,11 @@ Apps can offer your wallet in the connect window, next to the QR code, if it run
 sets `passkeyWallet` in its config to the address of your page, and Jabat opens that page in a small window
 with one of these after the `#`:
 
-| After the `#`                  | What to do                                                                                 |
-| ------------------------------ | ------------------------------------------------------------------------------------------ |
-| `jabat:…`                      | Open the pairing URI, let the user open or create their wallet, and show the proposal      |
-| `request`                      | The app is waiting for an answer. Resume the session, and show the request when it arrives |
-| `backup`, `phrase`, `passkeys` | Show the page for the backup, the recovery phrase or the passkeys                          |
+| After the `#`                  | What to do                                                                                                                                                    |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `jabat:…`                      | Open the pairing URI, let the user open or create their wallet, and show the proposal                                                                         |
+| `request`                      | The app is waiting for an answer. Resume the session, and show the request when it arrives. If your window is open already, Jabat only brings it to the front |
+| `backup`, `phrase`, `passkeys` | Show the page for the backup, the recovery phrase or the passkeys                                                                                             |
 
 - **Listen for `hashchange` too.** The window may be open already. Clear the address once you have read it.
 - **Wait for `session.idle()` before you close the window.** Then the relay has the answer.
