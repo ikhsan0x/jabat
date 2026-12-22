@@ -23,6 +23,7 @@ other directly, and whoever carries the messages cannot read them.
 - **End-to-end encryption.** Relays forward messages that they cannot read.
 - **Sessions that last.** Users stay connected for up to seven days, through lost connections, reloads and
   restarts. App and wallet can be on the same phone.
+- **An account window** with the balance, a choice of networks and accounts, and the transactions of the user.
 - **Self-hosting.** The relay is a single small process. Give it a Redis if you want to run several.
 
 ## Packages
@@ -75,8 +76,8 @@ export function App() {
 }
 
 function Account() {
-  const { status, accounts } = useJabat();
-  return status === "connected" ? <p>{accounts[0]}</p> : null;
+  const { address } = useJabat();
+  return address && <p>{address}</p>;
 }
 ```
 

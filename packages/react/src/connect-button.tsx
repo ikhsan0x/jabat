@@ -1,20 +1,35 @@
 import { type ReactElement, useCallback, useEffect, useState } from "react";
+import { AccountDialog, type AccountView } from "./account-dialog.tsx";
+import { Avatar } from "./avatar.tsx";
 import { ConnectModal } from "./connect-modal.tsx";
-import { Dialog } from "./dialog.tsx";
-import { CopyButton, FingerprintTile, Pane, Row, Tile } from "./parts.tsx";
-import type { PasskeyWalletPage } from "./passkey-wallet.ts";
-import { useJabat } from "./provider.tsx";
+import { Glyph } from "./glyphs.tsx";
+import { NetworkTile } from "./networks/network-tile.tsx";
+import { shorten } from "./parts.tsx";
+import { useJabat, useJabatStore } from "./provider.tsx";
+import { useBalance } from "./use-balance.ts";
 
 export interface ConnectButtonProps {
   /** Text shown while no wallet is connected. */
   readonly label?: string;
+  /** Whether to show a button for the network, if the app uses several. Defaults to `true`. */
+  readonly showNetwork?: boolean;
+  /** Whether to show the balance next to the account, where there is room. Defaults to `true`. */
+  readonly showBalance?: boolean;
 }
 
-/** Opens the connect modal, or shows the connected account. */
-export function ConnectButton({ label = "Connect wallet" }: ConnectButtonProps): ReactElement {
+/** Opens the connect modal, or shows the connected account and its network. */
+export function ConnectButton({
+  label = "Connect wallet",
+  showNetwork = true,
+  showBalance = true,
+}: ConnectButtonProps): ReactElement {
   const { status } = useJabat();
   // Two components, so that connecting never carries an open modal over to the other state.
-  return status === "connected" ? <AccountButton /> : <PairButton label={label} />;
+  return status === "connected" ? (
+    <AccountButtons showNetwork={showNetwork} showBalance={showBalance} />
+  ) : (
+    <PairButton label={label} />
+  );
 }
 
 function PairButton({ label }: { readonly label: string }): ReactElement {
@@ -30,108 +45,51 @@ function PairButton({ label }: { readonly label: string }): ReactElement {
   );
 }
 
-function AccountButton(): ReactElement {
-  const { accounts, wallet, passkeyWallet, walletWindow, disconnect } = useJabat();
-  const [isOpen, setIsOpen] = useState(false);
-  const close = useCallback(() => setIsOpen(false), []);
-  const address = addressOf(accounts[0] ?? "");
+type AccountButtonsProps = Required<Pick<ConnectButtonProps, "showNetwork" | "showBalance">>;
+
+function AccountButtons({ showNetwork, showBalance }: AccountButtonsProps): ReactElement {
+  const { chainId, address, walletWindow } = useJabat();
+  const { config, networkOf } = useJabatStore();
+  const balance = useBalance();
+  const [view, setView] = useState<AccountView | null>(null);
+  const close = useCallback(() => setView(null), []);
+  const network = networkOf(chainId ?? "");
   const isBlocked = walletWindow === "blocked";
 
   useEffect(() => {
     // The wallet needs a click to open, so ask for one.
-    if (isBlocked) setIsOpen(true);
+    if (isBlocked) setView("account");
   }, [isBlocked]);
 
   return (
     <>
-      <button
-        type="button"
-        className="jabat-button jabat-secondary"
-        aria-label={`Connected account ${address}`}
-        onClick={() => setIsOpen(true)}
-      >
-        {wallet && <Tile {...wallet} />}
-        {passkeyWallet && <FingerprintTile />}
-        {shorten(address)}
-      </button>
-      {isOpen && (
-        <Dialog title={passkeyWallet ? "Your wallet" : "Connected account"} onClose={close}>
-          {passkeyWallet && walletWindow !== "closed" ? (
-            <WaitingPane onOpen={close} />
-          ) : (
-            <>
-              <div className="jabat-pane">
-                {wallet && <Tile {...wallet} />}
-                {passkeyWallet && <FingerprintTile />}
-                <p className="jabat-address">{address}</p>
-                <div className="jabat-buttons">
-                  <CopyButton value={address} label="Copy address" />
-                  <button type="button" className="jabat-button" onClick={disconnect}>
-                    Disconnect
-                  </button>
-                </div>
-              </div>
-              {passkeyWallet && <ManageList />}
-            </>
+      <div className="jabat-account-buttons">
+        {showNetwork && config.chains.length > 1 && (
+          <button
+            type="button"
+            className="jabat-button jabat-secondary"
+            aria-label={`Network: ${network.name}`}
+            onClick={() => setView("networks")}
+          >
+            <NetworkTile network={network} />
+            <span className="jabat-wide-only">{network.name}</span>
+            <Glyph name="down" />
+          </button>
+        )}
+        <button
+          type="button"
+          className="jabat-button jabat-secondary"
+          aria-label={`Connected account ${address}`}
+          onClick={() => setView("account")}
+        >
+          {showBalance && balance.text && (
+            <span className="jabat-wide-only jabat-button-balance">{balance.text}</span>
           )}
-        </Dialog>
-      )}
+          <Avatar address={address ?? ""} />
+          {shorten(address ?? "")}
+        </button>
+      </div>
+      {view && <AccountDialog key={view} start={view} balance={balance} onClose={close} />}
     </>
   );
-}
-
-/** Shown while the passkey wallet has a question that the user may not have seen. */
-function WaitingPane({ onOpen }: { readonly onOpen: () => void }): ReactElement {
-  const { passkeyWallet, openPasskeyWallet } = useJabat();
-  return (
-    <Pane
-      title="Your wallet is waiting"
-      text={`Open ${passkeyWallet?.name} to see what this app asks for.`}
-      picture={<FingerprintTile />}
-    >
-      <button
-        type="button"
-        className="jabat-button"
-        onClick={() => {
-          openPasskeyWallet();
-          onOpen();
-        }}
-      >
-        Open wallet
-      </button>
-    </Pane>
-  );
-}
-
-const PAGES: readonly { page: PasskeyWalletPage; name: string; note: string }[] = [
-  { page: "backup", name: "Backup", note: "Keep a copy in your cloud" },
-  { page: "phrase", name: "Recovery phrase", note: "Twelve words to write down" },
-  { page: "passkeys", name: "Passkeys", note: "Add a device, or remove one" },
-];
-
-/** What the user can do in their wallet. The wallet does it, so the app never sees any of it. */
-function ManageList(): ReactElement {
-  const { openPasskeyWallet } = useJabat();
-  return (
-    <section className="jabat-manage" aria-label="Manage wallet">
-      {PAGES.map(({ page, name, note }) => (
-        <Row
-          key={page}
-          name={name}
-          note={note}
-          action="Open"
-          onClick={() => openPasskeyWallet(page)}
-        />
-      ))}
-    </section>
-  );
-}
-
-/** Returns the address part of a CAIP-10 account id. */
-function addressOf(account: string): string {
-  return account.split(":").slice(2).join(":");
-}
-
-function shorten(address: string): string {
-  return address.length > 13 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address;
 }

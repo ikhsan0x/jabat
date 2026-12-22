@@ -1,0 +1,104 @@
+/** What the user sees of a network, and how to ask it for a balance. */
+export interface Network {
+  /** CAIP-2 id. */
+  readonly chainId: string;
+  readonly name: string;
+  /** The currency that pays for transactions. */
+  readonly symbol: string;
+  readonly decimals: number;
+  /** A website that shows accounts and transactions, or `null` if none is known. */
+  readonly explorerUrl: string | null;
+  /** A JSON-RPC endpoint. Without one, there is no balance. */
+  readonly rpcUrl: string | null;
+  readonly isTestnet: boolean;
+  /** An image. Without one, the first letter of the name is shown. */
+  readonly icon: string | null;
+}
+
+/** Changes what Jabat knows about a network, or describes one that it does not know. */
+export type NetworkConfig = Partial<Omit<Network, "chainId">>;
+
+type KnownNetwork = readonly [name: string, symbol: string, explorerUrl: string];
+
+const KNOWN: Readonly<Record<string, KnownNetwork>> = {
+  "eip155:1": ["Ethereum", "ETH", "https://etherscan.io"],
+  "eip155:10": ["OP Mainnet", "ETH", "https://optimistic.etherscan.io"],
+  "eip155:56": ["BNB Smart Chain", "BNB", "https://bscscan.com"],
+  "eip155:100": ["Gnosis", "XDAI", "https://gnosisscan.io"],
+  "eip155:130": ["Unichain", "ETH", "https://uniscan.xyz"],
+  "eip155:137": ["Polygon", "POL", "https://polygonscan.com"],
+  "eip155:143": ["Monad", "MON", "https://monadscan.com"],
+  "eip155:146": ["Sonic", "S", "https://sonicscan.org"],
+  "eip155:324": ["ZKsync Era", "ETH", "https://explorer.zksync.io"],
+  "eip155:480": ["World Chain", "ETH", "https://worldscan.org"],
+  "eip155:999": ["HyperEVM", "HYPE", "https://hyperevmscan.io"],
+  "eip155:1868": ["Soneium", "ETH", "https://soneium.blockscout.com"],
+  "eip155:2020": ["Ronin", "RON", "https://app.roninchain.com"],
+  "eip155:2741": ["Abstract", "ETH", "https://abscan.org"],
+  "eip155:5000": ["Mantle", "MNT", "https://mantlescan.xyz"],
+  "eip155:8453": ["Base", "ETH", "https://basescan.org"],
+  "eip155:42161": ["Arbitrum One", "ETH", "https://arbiscan.io"],
+  "eip155:42220": ["Celo", "CELO", "https://celoscan.io"],
+  "eip155:43114": ["Avalanche", "AVAX", "https://snowtrace.io"],
+  "eip155:57073": ["Ink", "ETH", "https://explorer.inkonchain.com"],
+  "eip155:59144": ["Linea", "ETH", "https://lineascan.build"],
+  "eip155:80094": ["Berachain", "BERA", "https://berascan.com"],
+  "eip155:534352": ["Scroll", "ETH", "https://scrollscan.com"],
+  "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp": ["Solana", "SOL", "https://solscan.io"],
+};
+
+const KNOWN_TESTNETS: Readonly<Record<string, KnownNetwork>> = {
+  "eip155:84532": ["Base Sepolia", "ETH", "https://sepolia.basescan.org"],
+  "eip155:421614": ["Arbitrum Sepolia", "ETH", "https://sepolia.arbiscan.io"],
+  "eip155:11155111": ["Sepolia", "ETH", "https://sepolia.etherscan.io"],
+  "eip155:11155420": ["OP Sepolia", "ETH", "https://optimism-sepolia.blockscout.com"],
+  "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1": [
+    "Solana Devnet",
+    "SOL",
+    "https://solscan.io/?cluster=devnet",
+  ],
+};
+
+/** Returns everything that is known about a network. The app's own words count first. */
+export function describeNetwork(chainId: string, config: NetworkConfig = {}): Network {
+  const [name, symbol, explorerUrl] = KNOWN[chainId] ?? KNOWN_TESTNETS[chainId] ?? [];
+  const [namespace, reference = ""] = chainId.split(":");
+  return {
+    chainId,
+    name: name ?? `Network ${reference}`,
+    symbol: symbol ?? "",
+    decimals: namespace === "solana" ? 9 : 18,
+    explorerUrl: explorerUrl ?? null,
+    rpcUrl: null,
+    isTestnet: chainId in KNOWN_TESTNETS,
+    icon: null,
+    ...config,
+  };
+}
+
+/** Returns the page of an account or a transaction in the network's explorer. */
+export function explorerLink(
+  { chainId, explorerUrl }: Network,
+  kind: "account" | "transaction",
+  id: string,
+): string | null {
+  if (!explorerUrl) return null;
+  const isSolana = chainId.startsWith("solana:");
+  const account = isSolana ? "account" : "address";
+  const url = new URL(explorerUrl);
+  const base = url.pathname.replace(/\/$/, "");
+  url.pathname = `${base}/${kind === "account" ? account : "tx"}/${encodeURIComponent(id)}`;
+  return url.href;
+}
+
+/** Shortens an amount for display. Never shows more than there is. */
+export function formatAmount(value: bigint, decimals: number, digits = 4): string {
+  const unit = 10n ** BigInt(decimals);
+  const whole = (value / unit).toLocaleString("en-US");
+  const fraction = (value % unit).toString().padStart(decimals, "0").slice(0, digits);
+  if (value > 0n && whole === "0" && /^0*$/.test(fraction)) {
+    return `<0.${"1".padStart(digits, "0")}`;
+  }
+  const shown = fraction.replace(/0+$/, "");
+  return shown ? `${whole}.${shown}` : whole;
+}

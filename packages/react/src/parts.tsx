@@ -1,4 +1,5 @@
 import { type ReactElement, type ReactNode, useEffect, useState } from "react";
+import { Glyph, type GlyphName } from "./glyphs.tsx";
 
 interface TileProps {
   readonly name: string;
@@ -41,13 +42,11 @@ export function FingerprintTile(): ReactElement {
   );
 }
 
-interface CopyButtonProps {
-  readonly value: string | null;
-  readonly label: string;
-}
+type CopyResult = "copied" | "failed" | null;
 
-export function CopyButton({ value, label }: CopyButtonProps): ReactElement {
-  const [result, setResult] = useState<"copied" | "failed" | null>(null);
+/** Copies a text, and says for a moment whether that worked. */
+export function useCopy(value: string | null): { result: CopyResult; copy: () => void } {
+  const [result, setResult] = useState<CopyResult>(null);
 
   useEffect(() => {
     if (!result) return;
@@ -63,14 +62,18 @@ export function CopyButton({ value, label }: CopyButtonProps): ReactElement {
       setResult("failed");
     }
   };
+  return { result, copy: () => void copy() };
+}
 
+interface CopyButtonProps {
+  readonly value: string | null;
+  readonly label: string;
+}
+
+export function CopyButton({ value, label }: CopyButtonProps): ReactElement {
+  const { result, copy } = useCopy(value);
   return (
-    <button
-      type="button"
-      className="jabat-button jabat-secondary"
-      disabled={!value}
-      onClick={() => void copy()}
-    >
+    <button type="button" className="jabat-button jabat-secondary" disabled={!value} onClick={copy}>
       <span aria-live="polite">
         {result === "copied" ? "Copied" : result === "failed" ? "Could not copy" : label}
       </span>
@@ -78,25 +81,46 @@ export function CopyButton({ value, label }: CopyButtonProps): ReactElement {
   );
 }
 
+export function shorten(address: string): string {
+  return address.length > 13 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address;
+}
+
 interface RowProps {
   readonly tile?: ReactElement;
   readonly name: string;
   readonly note?: string;
+  /** What the row leads to, or what is chosen there now. */
   readonly action?: string;
+  readonly glyph?: GlyphName;
+  /** Whether the row leads to another page. */
+  readonly hasMore?: boolean;
   /** Leave it out for a row that does something, instead of being chosen. */
   readonly isSelected?: boolean;
+  readonly isDisabled?: boolean;
+  /** Whether it is waiting for the wallet. */
+  readonly isBusy?: boolean;
   readonly onClick: () => void;
 }
 
-export function Row({ tile, name, note, action, isSelected, onClick }: RowProps): ReactElement {
+export function Row(props: RowProps): ReactElement {
+  const { tile, name, note, action, hasMore, isSelected, isDisabled, isBusy, onClick } = props;
+  const glyph = props.glyph ?? (hasMore ? "next" : null);
   return (
-    <button type="button" className="jabat-row" aria-pressed={isSelected} onClick={onClick}>
+    <button
+      type="button"
+      className="jabat-row"
+      aria-pressed={isSelected}
+      aria-busy={isBusy}
+      disabled={isDisabled}
+      onClick={onClick}
+    >
       {tile}
       <span className="jabat-name">
         {name}
         {note && <small>{note}</small>}
       </span>
       {action && <span className="jabat-action">{action}</span>}
+      {glyph && <Glyph name={glyph} />}
     </button>
   );
 }

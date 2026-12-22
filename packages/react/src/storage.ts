@@ -1,4 +1,5 @@
 import { isRecord, parseJsonObject } from "@jabat/core/protocol";
+import type { Selection } from "./selection.ts";
 
 /** Where the session is kept between visits. `localStorage` and `sessionStorage` both fit. */
 export type SessionStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -13,13 +14,14 @@ export type SavedConnection =
   | { readonly kind: "extension"; readonly key: string };
 
 const KEY = "jabat.connection";
+const SELECTION_KEY = "jabat.selection";
 
 /** Remembers the connection. Storage that is missing, full or blocked is treated as empty. */
 export class ConnectionMemory {
   readonly #storage: SessionStorage | null;
 
-  constructor(storage: SessionStorage | null | undefined) {
-    this.#storage = storage === undefined ? defaultStorage() : storage;
+  constructor(storage: SessionStorage | null) {
+    this.#storage = storage;
   }
 
   read(): SavedConnection | null {
@@ -45,9 +47,31 @@ export class ConnectionMemory {
     }
   }
 
+  /** Returns the network and account that were in use last. */
+  readSelection(): Partial<Selection> {
+    try {
+      const { chainId, address } =
+        parseJsonObject(this.#storage?.getItem(SELECTION_KEY) ?? "") ?? {};
+      if (typeof chainId === "string" && typeof address === "string") return { chainId, address };
+    } catch {
+      // As above.
+    }
+    return {};
+  }
+
+  /** Other tabs do not follow, because each can work with a network of its own. */
+  writeSelection({ chainId, address }: Selection): void {
+    try {
+      this.#storage?.setItem(SELECTION_KEY, JSON.stringify({ chainId, address }));
+    } catch {
+      // As above.
+    }
+  }
+
   clear(): void {
     try {
       this.#storage?.removeItem(KEY);
+      this.#storage?.removeItem(SELECTION_KEY);
     } catch {
       // Nothing was stored in the first place.
     }
@@ -66,7 +90,8 @@ export class ConnectionMemory {
   }
 }
 
-function defaultStorage(): SessionStorage | null {
+/** Returns the `localStorage` of the browser, if there is one that can be used. */
+export function defaultStorage(): SessionStorage | null {
   // Some servers have a `localStorage` too, but it would be shared by all visitors.
   if (typeof window === "undefined") return null;
   try {

@@ -12,6 +12,11 @@ A hosted copy runs at [jabat.kevincode.space](https://jabat.kevincode.space), wi
 `wss://jabat-relay.kevincode.space`. Both are for trying Jabat, and can change or go away at any time. Run
 your own relay for anything else.
 
+## Networks
+
+The balance and the transactions come from free public endpoints, which are listed in `src/networks.ts` and in
+`public/_headers`. They see the address of whoever connects. Use your own in a real app.
+
 ## Google Drive
 
 Without a client id, the fingerprint wallet keeps its backup in a stand-in, which is only in the same browser.

@@ -11,6 +11,11 @@ function describeParams({ method, params }: WalletRequest): string {
     const bytes = (message.slice(2).match(/../g) ?? []).map((byte) => Number.parseInt(byte, 16));
     return new TextDecoder().decode(new Uint8Array(bytes));
   }
+  if (method === "eth_sendTransaction" && typeof message === "object" && message !== null) {
+    const { to, value = "0x0", data } = message as Record<string, string>;
+    const lines = [`To ${to}`, `Amount ${BigInt(value ?? 0)} wei`];
+    return (data ? [...lines, `Data ${data}`] : lines).join("\n");
+  }
   return JSON.stringify(params, null, 2);
 }
 

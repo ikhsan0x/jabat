@@ -16,13 +16,14 @@ body {
 main {
   display: grid;
   gap: 20px;
-  max-width: 560px;
+  max-width: 600px;
   margin: 0 auto;
   padding: 32px 20px;
 }
 
 header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;

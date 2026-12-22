@@ -6,25 +6,42 @@ import {
   createPairing,
   type ExtensionWallet,
   extensionKey,
+  JabatError,
   type Pairing,
   resumeAppSession,
   type Session,
   watchExtensions,
 } from "@jabat/core";
+import { type Activity, ActivityLog } from "./activity.ts";
+import { currentChain, switchChain, watchChain } from "./extension-chain.ts";
+import { describeNetwork, type Network, type NetworkConfig } from "./networks/network.ts";
+import { ObservedSession } from "./observed-session.ts";
 import {
   canOpenWindow,
   openWalletWindow,
   type PasskeyWallet,
   type PasskeyWalletPage,
-  WindowSession,
 } from "./passkey-wallet.ts";
-import { ConnectionMemory, type SavedConnection, type SessionStorage } from "./storage.ts";
+import { type Selection, select } from "./selection.ts";
+import {
+  ConnectionMemory,
+  defaultStorage,
+  type SavedConnection,
+  type SessionStorage,
+} from "./storage.ts";
 
 export interface JabatConfig {
   readonly relayUrl: string;
   readonly metadata: AppMetadata;
   /** CAIP-2 ids of the chains the app asks for, such as `eip155:1`. */
   readonly chains: readonly string[];
+  /**
+   * What the user sees of the networks, by CAIP-2 id. Jabat knows the names of the popular ones.
+   *
+   * Give each an `rpcUrl` to show the balance and to follow transactions. The endpoint then sees
+   * the user's address.
+   */
+  readonly networks?: Readonly<Record<string, NetworkConfig>>;
   /** A wallet to offer that opens with a fingerprint. Without it, the modal offers none. */
   readonly passkeyWallet?: PasskeyWallet;
   /**
@@ -52,6 +69,8 @@ interface Disconnected {
   readonly walletWindow: "closed";
   readonly session: null;
   readonly accounts: readonly [];
+  readonly chainId: null;
+  readonly address: null;
   /** Why the last attempt failed, if it did. */
   readonly error: Error | null;
 }
@@ -67,6 +86,8 @@ interface Connecting {
   readonly walletWindow: WalletWindow;
   readonly session: null;
   readonly accounts: readonly [];
+  readonly chainId: null;
+  readonly address: null;
   readonly error: null;
 }
 
@@ -79,6 +100,10 @@ interface Connected {
   readonly session: Session;
   /** CAIP-10 ids of the approved accounts. Follows the user when they switch accounts. */
   readonly accounts: readonly string[];
+  /** CAIP-2 id of the network in use. Follows the user, also when they switch in an extension. */
+  readonly chainId: string;
+  /** The account in use on that network. */
+  readonly address: string;
   readonly error: null;
 }
 
@@ -87,6 +112,8 @@ export type ConnectionState = Disconnected | Connecting | Connected;
 export type JabatState = ConnectionState & {
   /** Extension wallets found in this browser. */
   readonly wallets: readonly ExtensionWallet[];
+  /** Transactions that the wallet sent for this app, the latest first. */
+  readonly activity: readonly Activity[];
 };
 
 const DISCONNECTED: Disconnected = {
@@ -97,10 +124,12 @@ const DISCONNECTED: Disconnected = {
   walletWindow: "closed",
   session: null,
   accounts: [],
+  chainId: null,
+  address: null,
   error: null,
 };
 
-export const INITIAL_STATE: JabatState = { ...DISCONNECTED, wallets: [] };
+export const INITIAL_STATE: JabatState = { ...DISCONNECTED, wallets: [], activity: [] };
 
 /** Holds the connection outside React, so that rendering can never start or repeat it. */
 export class JabatStore {
@@ -109,6 +138,8 @@ export class JabatStore {
   readonly usesEthereum: boolean;
   readonly usesSolana: boolean;
   readonly #memory: ConnectionMemory;
+  readonly #activity: ActivityLog;
+  readonly #networks = new Map<string, Network>();
   readonly #listeners = new Set<() => void>();
   #state: JabatState = INITIAL_STATE;
   #pairing: Pairing | null = null;
@@ -116,10 +147,16 @@ export class JabatStore {
   #attempt = 0;
   /** How many requests the passkey wallet has not answered yet. */
   #openRequests = 0;
+  #stopFollowing: () => void = () => {};
 
   constructor(config: JabatConfig) {
     this.config = config;
-    this.#memory = new ConnectionMemory(config.storage);
+    const storage = config.storage === undefined ? defaultStorage() : config.storage;
+    this.#memory = new ConnectionMemory(storage);
+    this.#activity = new ActivityLog(storage, this.networkOf, () => {
+      this.#state = { ...this.#state, activity: this.#activity.items };
+      this.#notify();
+    });
     this.usesEthereum = config.chains.some((chain) => chain.startsWith("eip155:"));
     this.usesSolana = config.chains.some((chain) => chain.startsWith("solana:"));
   }
@@ -131,12 +168,21 @@ export class JabatStore {
 
   readonly getSnapshot = (): JabatState => this.#state;
 
+  /** Returns what is known about a network. Always the same object for the same network. */
+  readonly networkOf = (chainId: string): Network => {
+    const network =
+      this.#networks.get(chainId) ?? describeNetwork(chainId, this.config.networks?.[chainId]);
+    this.#networks.set(chainId, network);
+    return network;
+  };
+
   /**
    * Restores the last connection, and starts looking for extension wallets.
    *
    * Returns a function that lets go of everything, without ending the session.
    */
   start(): () => void {
+    const stopActivity = this.#activity.start();
     this.#restore();
     const stopWatchingStorage = this.#memory.watch(() => this.#followOtherTab());
     const stopWatchingWallets = watchExtensions(this.config.chains, (wallets) => {
@@ -148,6 +194,7 @@ export class JabatStore {
     return () => {
       stopWatchingStorage();
       stopWatchingWallets();
+      stopActivity();
       this.#letGo();
     };
   }
@@ -165,10 +212,8 @@ export class JabatStore {
     try {
       if (wallet) {
         const session = await connectExtension(wallet, this.config);
-        this.#adopt(session, wallet, attempt, {
-          kind: "extension",
-          key: extensionKey(wallet),
-        });
+        const saved: SavedConnection = { kind: "extension", key: extensionKey(wallet) };
+        await this.#adoptExtension(session, wallet, attempt, saved);
       } else {
         const session = await this.#pair(attempt);
         if (session) this.#adoptRelaySession(session, attempt, passkeyWallet);
@@ -186,9 +231,26 @@ export class JabatStore {
   /** Ends the session, or gives up on the attempt in progress. */
   readonly disconnect = (): void => {
     void this.#state.session?.disconnect();
-    this.#memory.clear();
+    this.#forget();
     this.#letGo();
   };
+
+  /**
+   * Works with another of the approved networks from now on. An extension is asked to switch too,
+   * and to add the network if it does not have it. Rejects if the user declines that.
+   */
+  readonly switchChain = async (chainId: string): Promise<void> => {
+    const { wallet, accounts } = this.#state;
+    const attempt = this.#attempt;
+    if (select(accounts, { chainId }).chainId !== chainId) {
+      throw new JabatError("invalid_argument", `The wallet did not approve ${chainId}`);
+    }
+    if (wallet) await switchChain(wallet, this.networkOf(chainId));
+    if (attempt === this.#attempt) this.#choose({ chainId });
+  };
+
+  /** Works with another of the approved accounts from now on. */
+  readonly selectAccount = (address: string): void => this.#choose({ address });
 
   /** Gives up on the attempt in progress, but leaves an existing session alone. */
   readonly cancel = (): void => {
@@ -248,7 +310,7 @@ export class JabatStore {
     const attempt = ++this.#attempt;
     try {
       const session = await connectExtension(wallet, { ...this.config, silent: true });
-      this.#adopt(session, wallet, attempt, saved);
+      await this.#adoptExtension(session, wallet, attempt, saved);
     } catch {
       // The user withdrew the permission, or locked the wallet. They can connect again.
       if (attempt === this.#attempt) this.#memory.clear();
@@ -266,13 +328,41 @@ export class JabatStore {
     attempt: number,
     passkeyWallet: PasskeyWallet | null,
   ): void {
-    const saved = session.save();
-    if (passkeyWallet) {
-      const connected = new WindowSession(session, () => this.#summonWallet());
-      this.#adopt(connected, null, attempt, { kind: "passkey", session: saved }, passkeyWallet);
-    } else {
-      this.#adopt(session, null, attempt, { kind: "relay", session: saved });
-    }
+    const kind = passkeyWallet ? "passkey" : "relay";
+    const wish = this.#memory.readSelection();
+    this.#adopt(session, null, attempt, { kind, session: session.save() }, wish, passkeyWallet);
+  }
+
+  async #adoptExtension(
+    session: Session,
+    wallet: ExtensionWallet,
+    attempt: number,
+    saved: SavedConnection,
+  ): Promise<void> {
+    // The extension shows its network to the user, so that one counts more than the last one here.
+    const chainId = await currentChain(wallet);
+    const wish = { ...this.#memory.readSelection(), ...(chainId && { chainId }) };
+    this.#adopt(session, wallet, attempt, saved, wish);
+    if (attempt !== this.#attempt) return;
+    this.#stopFollowing = watchChain(wallet, (chainId) => {
+      // On a network that the app does not use, the next request brings the extension back.
+      if (select(this.#state.accounts, { chainId }).chainId === chainId) this.#choose({ chainId });
+    });
+  }
+
+  #choose(wish: Partial<Selection>): void {
+    const state = this.#state;
+    if (state.status !== "connected") return;
+    const { chainId, address } = state;
+    const selection = select(state.accounts, { chainId, address, ...wish });
+    this.#memory.writeSelection(selection);
+    this.#update({ ...state, ...selection });
+  }
+
+  /** Forgets everything about the connection that is over. */
+  #forget(): void {
+    this.#memory.clear();
+    this.#activity.clear();
   }
 
   /** Opens the passkey wallet for a request. Returns a function that says the request is over. */
@@ -292,18 +382,27 @@ export class JabatStore {
   }
 
   #adopt(
-    session: Session,
+    adopted: Session,
     wallet: ExtensionWallet | null,
     attempt: number,
     saved: SavedConnection,
+    wish: Partial<Selection>,
     passkeyWallet: PasskeyWallet | null = null,
   ): void {
     if (attempt !== this.#attempt) {
-      void session.disconnect();
+      void adopted.disconnect();
       return;
     }
     this.#pairing = null;
-    const update = (accounts: readonly string[]): void => {
+    const session = new ObservedSession(adopted, (request) => {
+      const dismiss = passkeyWallet && this.#summonWallet();
+      return (result) => {
+        dismiss?.();
+        if (result === undefined || attempt !== this.#attempt) return;
+        this.#activity.record(request, result, this.#state.address ?? "");
+      };
+    });
+    const update = (accounts: readonly string[], wish: Partial<Selection>): void => {
       const walletWindow = this.#openRequests > 0 ? this.#state.walletWindow : "closed";
       this.#update({
         status: "connected",
@@ -313,17 +412,21 @@ export class JabatStore {
         walletWindow,
         session,
         accounts,
+        ...select(accounts, wish),
         error: null,
       });
     };
-    session.onAccountsChange(update);
+    // Extensions put the account first that the user has just chosen.
+    session.onAccountsChange((accounts) => {
+      update(accounts, { chainId: this.#state.chainId ?? "" });
+    });
     session.onDisconnect(() => {
       if (attempt !== this.#attempt) return;
-      this.#memory.clear();
+      this.#forget();
       this.#update(DISCONNECTED);
     });
     this.#memory.write(saved);
-    update(session.accounts);
+    update(session.accounts, wish);
   }
 
   /** Stops whatever is going on in this tab. The session itself goes on. */
@@ -331,12 +434,15 @@ export class JabatStore {
     this.#attempt++;
     this.#pairing?.cancel();
     this.#pairing = null;
+    this.#stopFollowing();
+    this.#stopFollowing = () => {};
     this.#state.session?.close();
     this.#update(DISCONNECTED);
   }
 
   #update(connection: ConnectionState): void {
-    this.#state = { ...connection, wallets: this.#state.wallets };
+    const { wallets, activity } = this.#state;
+    this.#state = { ...connection, wallets, activity };
     this.#notify();
   }
 

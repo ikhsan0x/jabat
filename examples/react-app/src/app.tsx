@@ -3,6 +3,7 @@ import { type ReactElement, StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@jabat/react/styles.css";
 import "./page.css";
+import { networks } from "./networks.ts";
 import { RELAY_URL } from "./relay.ts";
 
 const config: JabatConfig = {
@@ -14,6 +15,7 @@ const config: JabatConfig = {
   },
   // The last one is Sepolia, a test network. The fingerprint wallet uses only that.
   chains: ["eip155:1", "eip155:10", "eip155:11155111"],
+  networks,
   passkeyWallet: { name: "Fingerprint wallet", url: "/passkey.html" },
 };
 
@@ -41,7 +43,14 @@ function App(): ReactElement {
         <h1>Jabat demo</h1>
         <ConnectButton />
       </header>
-      {status === "connected" ? <SignMessage /> : <Instructions />}
+      {status === "connected" ? (
+        <>
+          <SignMessage />
+          <SendTransaction />
+        </>
+      ) : (
+        <Instructions />
+      )}
       <footer>
         <span>
           <a href="https://jabat.kevincode.space/docs/">Documentation</a> ·{" "}
@@ -88,20 +97,20 @@ function Instructions(): ReactElement {
 }
 
 function SignMessage(): ReactElement {
-  const { session, accounts } = useJabat();
+  const { session, chainId, address } = useJabat();
   const [message, setMessage] = useState("Hello from Jabat");
   const [outcome, setOutcome] = useState<string | null>(null);
   const [isWaiting, setIsWaiting] = useState(false);
 
   const sign = async (): Promise<void> => {
-    const [namespace, reference, address] = (accounts[0] ?? "").split(":");
+    if (!session || !chainId) return;
     const bytes = new TextEncoder().encode(message);
     const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
     setIsWaiting(true);
     setOutcome("Waiting for the wallet");
     try {
-      const signature = await session?.request({
-        chainId: `${namespace}:${reference}`,
+      const signature = await session.request({
+        chainId,
         method: "personal_sign",
         params: [`0x${hex}`, address],
       });
@@ -127,6 +136,54 @@ function SignMessage(): ReactElement {
       </button>
       <output>{outcome}</output>
     </form>
+  );
+}
+
+const SEPOLIA = "eip155:11155111";
+
+/** Sends nothing to the user's own account, which only costs the fee, and only on a test network. */
+function SendTransaction(): ReactElement | null {
+  const { session, chainId, address } = useJabat();
+  const [outcome, setOutcome] = useState<string | null>(null);
+  const [isWaiting, setIsWaiting] = useState(false);
+  if (chainId !== SEPOLIA) return null;
+
+  const send = async (): Promise<void> => {
+    setIsWaiting(true);
+    setOutcome("Waiting for the wallet");
+    try {
+      await session?.request({
+        chainId,
+        method: "eth_sendTransaction",
+        params: [{ from: address, to: address, value: "0x0" }],
+      });
+      setOutcome("Sent. Open your account to follow it.");
+    } catch (error) {
+      setOutcome(`Not sent: ${error instanceof Error ? error.message : error}`);
+    } finally {
+      setIsWaiting(false);
+    }
+  };
+
+  return (
+    <section>
+      <p>
+        On Sepolia you can also send a transaction. It moves nothing, but the fee takes some{" "}
+        <a href="https://sepolia-faucet.pk910.de" target="_blank" rel="noreferrer">
+          free test ETH
+        </a>
+        .
+      </p>
+      <button
+        type="button"
+        className="jabat-button jabat-secondary"
+        disabled={isWaiting}
+        onClick={() => void send()}
+      >
+        Send a test transaction
+      </button>
+      <output>{outcome}</output>
+    </section>
   );
 }
 

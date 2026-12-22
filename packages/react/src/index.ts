@@ -1,5 +1,7 @@
+export type { Activity } from "./activity.ts";
 export { ConnectButton, type ConnectButtonProps } from "./connect-button.tsx";
 export { ConnectModal, type ConnectModalProps } from "./connect-modal.tsx";
+export type { Network, NetworkConfig } from "./networks/network.ts";
 export type { PasskeyWallet, PasskeyWalletPage } from "./passkey-wallet.ts";
 export {
   JabatProvider,
@@ -9,3 +11,4 @@ export {
 } from "./provider.tsx";
 export type { SessionStorage } from "./storage.ts";
 export type { ConnectionState, JabatConfig, JabatState, WalletWindow } from "./store.ts";
+export { type Balance, useBalance } from "./use-balance.ts";

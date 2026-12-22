@@ -3,13 +3,11 @@
 React bindings for [Jabat](https://github.com/ikhsan0x/jabat). Experimental and not audited.
 
 - `JabatProvider` holds the connection. It reads `config` once, when it mounts.
-- `useJabat()` returns `status`, `session`, `accounts`, `uri`, `wallets` and `error`, and the
-  functions `connect`, `cancel` and `disconnect`. With a [fingerprint wallet](#a-wallet-that-opens-with-a-fingerprint),
-  it also returns `passkeyWallet`, `walletWindow` and `openPasskeyWallet`.
-- `ConnectButton` opens the modal, or shows the connected account.
+- `useJabat()` returns the connection and the functions that change it, see [below](#the-hook).
+- `ConnectButton` opens the modal, or shows the network and the account, see [below](#the-connected-account).
 - `ConnectModal` is the modal alone, for use with your own button.
 
-The modal lists, in this order:
+The modal to connect lists, in this order:
 
 1. **Fingerprint or face**: your own wallet, if you set `passkeyWallet`.
 2. **Phone wallet**: pairing by QR code or link.
@@ -45,13 +43,81 @@ Browsers open windows only right after a click. Call `session.request` directly 
 blocked anyway, `ConnectButton` asks the user to click once more. Without it, watch for `walletWindow` being
 `blocked`, and call `openPasskeyWallet()` from a button.
 
+## The connected account
+
+`ConnectButton` turns into two buttons: one for the network, if your app uses several, and one for the
+account. They open a window where the user can:
+
+- see the balance of the network's own currency,
+- switch the network, which an extension is asked to do as well, or to add it first,
+- switch between the accounts they shared,
+- receive something, with a QR code of the address,
+- follow the transactions that they sent in your app, without any code of yours,
+- open the explorer, look after their fingerprint wallet, and disconnect.
+
+Hide what you do not need with `<ConnectButton showNetwork={false} showBalance={false} />`.
+
+Jabat knows the names, icons and explorers of the popular networks. For the balance, and to find out whether
+a transaction was confirmed, it needs an RPC URL from you. Whoever runs that endpoint sees the address of the
+user, so Jabat does not choose one for you:
+
+```tsx
+const config = {
+  relayUrl: "wss://relay.example.com",
+  metadata: { name: "My app", url: "https://app.example.com" },
+  chains: ["eip155:1", "eip155:777"],
+  networks: {
+    "eip155:1": { rpcUrl: "https://ethereum.example.com" },
+    // One that Jabat does not know.
+    "eip155:777": {
+      name: "My network",
+      symbol: "MINE",
+      explorerUrl: "https://explorer.example.com",
+      rpcUrl: "https://rpc.example.com",
+    },
+  },
+};
+```
+
+If you have a content security policy, allow the endpoints in `connect-src`.
+
+## The hook
+
+| `useJabat()` returns              |                                                                                                      |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `status`                          | `disconnected`, `connecting` or `connected`                                                          |
+| `session`                         | What to send requests to                                                                             |
+| `chainId`, `address`              | The network and the account in use. Send your requests for these                                     |
+| `accounts`                        | Every account that the wallet shared, on every network                                               |
+| `activity`                        | The transactions of this session, the latest first                                                   |
+| `wallet`, `passkeyWallet`         | The wallet, if it is an extension or a [fingerprint wallet](#a-wallet-that-opens-with-a-fingerprint) |
+| `wallets`, `uri`, `error`         | For an interface of your own, see [below](#styling)                                                  |
+| `connect`, `cancel`, `disconnect` | Start and end a connection                                                                           |
+| `switchChain(chainId)`            | Changes the network. Rejects if the user declines                                                    |
+| `selectAccount(address)`          | Changes the account                                                                                  |
+
+```tsx
+import { useBalance, useJabat } from "@jabat/react";
+
+function Pay() {
+  const { session, chainId, address } = useJabat();
+  const { text } = useBalance();
+  if (!session) return null;
+  const transaction = { from: address, to: "0x…", value: "0x2386f26fc10000" };
+  const pay = () =>
+    session.request({ chainId, method: "eth_sendTransaction", params: [transaction] });
+  return <button onClick={pay}>Pay 0.01 ETH of {text}</button>;
+}
+```
+
 ## Staying connected
 
 `JabatProvider` remembers the connection in `localStorage` and restores it after a reload, for up to seven
 days. Tabs of the same site share it. Extension wallets come back without asking the user again.
 
 Set `storage` in your `config` to use something else, such as `sessionStorage`, or to `null` to forget the
-connection with the page. The stored value contains the key of the session, so a script that runs in your
+connection with the page. It also holds the network, the account and the transactions of the session, all of
+which are gone after disconnecting. The stored value contains the key of the session, so a script that runs in your
 page could send requests with it. The user still has to approve each one in the wallet.
 
 ## Styling

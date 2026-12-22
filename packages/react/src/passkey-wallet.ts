@@ -1,5 +1,3 @@
-import type { RequestOptions, Session, WalletRequest } from "@jabat/core";
-
 /**
  * A wallet on a website of its own that opens with a fingerprint, made with `@jabat/passkey`.
  *
@@ -51,45 +49,4 @@ function isBlank(opened: Window): boolean {
 /** Browsers only open windows right after a click. Older ones do not say whether it is too late. */
 export function canOpenWindow(): boolean {
   return navigator.userActivation?.isActive !== false;
-}
-
-/** A session that opens the wallet for every request. */
-export class WindowSession implements Session {
-  readonly #session: Session;
-  /** Opens the wallet. Returns a function to call when the request is over. */
-  readonly #summon: () => () => void;
-
-  constructor(session: Session, summon: () => () => void) {
-    this.#session = session;
-    this.#summon = summon;
-  }
-
-  get accounts(): readonly string[] {
-    return this.#session.accounts;
-  }
-
-  async request(request: WalletRequest, options?: RequestOptions): Promise<unknown> {
-    const dismiss = this.#summon();
-    try {
-      return await this.#session.request(request, options);
-    } finally {
-      dismiss();
-    }
-  }
-
-  onAccountsChange(handler: (accounts: readonly string[]) => void): () => void {
-    return this.#session.onAccountsChange(handler);
-  }
-
-  onDisconnect(handler: () => void): () => void {
-    return this.#session.onDisconnect(handler);
-  }
-
-  disconnect(): Promise<void> {
-    return this.#session.disconnect();
-  }
-
-  close(): void {
-    this.#session.close();
-  }
 }

@@ -1,10 +1,11 @@
 import { type ReactElement, type ReactNode, useId, useLayoutEffect, useRef } from "react";
+import { Glyph } from "./glyphs.tsx";
 
 interface DialogProps {
   readonly title: string;
   readonly className?: string;
   readonly onClose: () => void;
-  /** Shows a back button, on narrow screens only. */
+  /** Shows a back button. In the connect dialog, only on narrow screens. */
   readonly onBack?: (() => void) | undefined;
   readonly children: ReactNode;
 }
@@ -48,9 +49,7 @@ export function Dialog({
             aria-label="Back"
             onClick={onBack}
           >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M10 3 5 8l5 5" />
-            </svg>
+            <Glyph name="back" />
           </button>
         )}
         <h2 id={titleId}>{title}</h2>
@@ -60,9 +59,7 @@ export function Dialog({
           aria-label="Close"
           onClick={onClose}
         >
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path d="m4 4 8 8m0-8-8 8" />
-          </svg>
+          <Glyph name="close" />
         </button>
       </header>
       {children}

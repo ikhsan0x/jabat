@@ -1,4 +1,5 @@
 /** A stand-in for a real wallet. It holds no keys, and its signatures are fake. */
+import { RpcError } from "@jabat/core";
 import { type ReactElement, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@jabat/react/styles.css";
@@ -12,7 +13,10 @@ const FAKE_SIGNATURE = `0x${"de".repeat(65)}`;
 function Wallet(): ReactElement {
   const { proposal, session, request, notice, open, approve, reject } = useConnection({
     storageKey: "jabat-demo-wallet",
-    sign: async () => FAKE_SIGNATURE,
+    sign: async ({ method }) => {
+      if (method === "personal_sign") return FAKE_SIGNATURE;
+      throw new RpcError(4200, `This demo wallet does not support ${method}`);
+    },
   });
   return (
     <main>
