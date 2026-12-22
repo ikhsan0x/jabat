@@ -79,6 +79,25 @@ if (saved) {
 
 [The demo wallet](../examples/react-app/src/wallet.tsx) is a complete example.
 
+## Notifications
+
+A request waits at the relay for five minutes, so a wallet that is closed should be woken up. Give the session
+a URL of your own push service that identifies the device:
+
+```ts
+const pushUrl = "https://push.wallet.example/devices/5f1c9a0e";
+
+const woken = await proposal.approve({ accounts, ...options, pushUrl });
+```
+
+Pass the same `pushUrl` to `resumeWalletSession`. When a message waits and your wallet does not answer, the
+relay sends an empty POST request to the URL. Your service then sends a push message through Apple or Google.
+Show something general, such as "A request is waiting", because nobody but your wallet knows the details. When
+the user opens it, resume the session, and the request arrives.
+
+The operator of the relay has to allow your host. If they do not, everything works as without `pushUrl`. The
+app chooses the relay, so treat notifications as a convenience.
+
 ## Keep your users safe
 
 - **Treat `metadata` as a claim.** Show the app's name and URL as unverified.
@@ -92,7 +111,7 @@ if (saved) {
 
 ## Known limits
 
-- There are no push notifications. A wallet that is closed learns of a request when the user opens it.
+- Without notifications, a wallet that is closed learns of a request when the user opens it.
 - A request that was on screen when the wallet was closed does not come back, so that nothing can be signed
   twice by accident. The app reports a timeout, and the user can start again.
 - Not tested on iOS or Android yet.

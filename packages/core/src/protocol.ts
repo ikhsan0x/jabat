@@ -11,9 +11,12 @@ export type ClientFrame =
   | { type: "publish"; id: number; topic: string; payload: string; ttl: number }
   /** Tells the relay that a message was handled, so that it can forget it. */
   | { type: "received"; topic: string; message: number }
+  /** Asks to be told about messages that wait, by a POST request to the URL. */
+  | { type: "notify"; id: number; topic: string; url: string; ttl: number }
   | { type: "ping"; id: number };
 
-export type RelayErrorCode = "invalid_frame" | "too_many_topics" | "mailbox_full";
+export type RelayErrorCode =
+  "invalid_frame" | "too_many_topics" | "mailbox_full" | "push_not_allowed";
 
 /** Sent by a relay to a client. */
 export type RelayFrame =
@@ -24,6 +27,9 @@ export type RelayFrame =
 
 /** The longest that a relay keeps a message. */
 export const MAX_TTL_SECONDS: number = 24 * 60 * 60;
+/** The longest that a relay remembers whom to notify. */
+export const MAX_NOTIFY_SECONDS: number = 7 * 24 * 60 * 60;
+const MAX_URL_LENGTH = 2048;
 
 const TOPIC_PATTERN = /^[0-9a-f]{64}$/;
 
@@ -53,7 +59,7 @@ function isInteger(value: unknown): value is number {
 export function parseClientFrame(raw: string): ClientFrame | null {
   const frame = parseJsonObject(raw);
   if (!frame) return null;
-  const { type, id, topic, payload, ttl, message } = frame;
+  const { type, id, topic, payload, ttl, message, url } = frame;
   if (type === "ping") return isInteger(id) ? { type, id } : null;
   if (!isTopic(topic)) return null;
   if (type === "received") return isInteger(message) ? { type, topic, message } : null;
@@ -61,6 +67,10 @@ export function parseClientFrame(raw: string): ClientFrame | null {
   if (type === "subscribe") return { type, id, topic };
   if (type === "publish" && typeof payload === "string" && isInteger(ttl) && ttl > 0) {
     return { type, id, topic, payload, ttl: Math.min(ttl, MAX_TTL_SECONDS) };
+  }
+  if (type === "notify" && typeof url === "string" && isInteger(ttl) && ttl > 0) {
+    if (url.length > MAX_URL_LENGTH) return null;
+    return { type, id, topic, url, ttl: Math.min(ttl, MAX_NOTIFY_SECONDS) };
   }
   return null;
 }

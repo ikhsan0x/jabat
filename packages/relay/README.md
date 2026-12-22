@@ -1,8 +1,8 @@
 # @jabat/relay
 
 Delivers encrypted [Jabat](https://github.com/ikhsan0x/jabat) messages between apps and wallets. While the receiver is
-away, it keeps a message in memory for minutes, or for 24 hours at most. It cannot read messages, stores
-nothing on disk and writes no logs about its clients. Experimental and not audited.
+away, it keeps a message for minutes, or for 24 hours at most: in memory, or in Redis if you give it one. It
+cannot read messages, and writes no logs about its clients. Experimental and not audited.
 
 ## Run it
 
@@ -22,13 +22,15 @@ Or with Node.js, after `pnpm build`:
 node packages/relay/dist/cli.js
 ```
 
-| Variable                | Default                          | Meaning                                                                 |
-| ----------------------- | -------------------------------- | ----------------------------------------------------------------------- |
-| `HOST`                  | `127.0.0.1`, in Docker `0.0.0.0` | Address to listen on                                                    |
-| `PORT`                  | `8787`                           | Port to listen on                                                       |
-| `CLIENT_ADDRESS_HEADER` |                                  | Header in which your proxy passes on the client's IP address, see below |
+| Variable                | Default                          | Meaning                                                                                 |
+| ----------------------- | -------------------------------- | --------------------------------------------------------------------------------------- |
+| `HOST`                  | `127.0.0.1`, in Docker `0.0.0.0` | Address to listen on                                                                    |
+| `PORT`                  | `8787`                           | Port to listen on                                                                       |
+| `CLIENT_ADDRESS_HEADER` |                                  | Header in which your proxy passes on the client's IP address, see below                 |
+| `REDIS_URL`             |                                  | Where to keep waiting messages, such as `redis://localhost:6379`. Without it, in memory |
+| `PUSH_HOSTS`            |                                  | Hosts of push services that wallets may use, separated by commas, see below             |
 
-`GET /health` answers with status 200 while the relay is running.
+`GET /health` answers with status 200 while the relay is running, and with 503 while its Redis is away.
 
 ## Make it public
 
@@ -37,21 +39,39 @@ node packages/relay/dist/cli.js
   all connections seem to come from the proxy, so everyone would share one limit. Set
   `CLIENT_ADDRESS_HEADER` to the header that your proxy sets, often `x-real-ip`. Do this only if the proxy
   overwrites the header and is the only way in. Otherwise clients can invent addresses.
-- **Run a single instance.** Relays do not share messages, so both sides have to reach the same process.
-  Do not let an old and a new version overlap during a deployment.
-- **Expect a restart to lose waiting messages.** Sessions survive it. A request that was waiting for a
-  wallet has to be made again.
+- **Use Redis for more than one instance, or to survive restarts.** Without it, both sides have to reach the
+  same process, and a restart loses the messages that wait. Sessions survive it either way. Do not let an
+  old and a new version overlap during a deployment without Redis.
+
+### With Redis
+
+Relays that share a `REDIS_URL` work as one: an app and a wallet can be connected to different ones. While
+Redis is away, clients are turned away and come back by themselves. A single Redis or a primary with
+replicas works, a Redis cluster does not.
+
+Redis holds what the relay otherwise has in memory: encrypted messages, and how much each IP address has
+waiting. Turn off its persistence if none of that may reach a disk. The limits on connections and frames
+count per instance.
+
+### Notifications
+
+A wallet can ask to be woken up when a message waits. It gives the relay the URL of its own push service,
+and the relay sends an empty POST request there. That tells the service which device to wake up, and nothing
+about the app or the message.
+
+This is off until you list the hosts you trust in `PUSH_HOSTS`, for example `push.wallet.example`. The relay
+calls no other host, because otherwise anyone could use it to reach servers inside your network.
 
 ### On Railway
 
 Create a service from this repository, and set:
 
-| Setting                            | Value                       |
-| ---------------------------------- | --------------------------- |
-| Variable `RAILWAY_DOCKERFILE_PATH` | `packages/relay/Dockerfile` |
-| Variable `CLIENT_ADDRESS_HEADER`   | `x-real-ip`                 |
-| Health check path                  | `/health`                   |
-| Replicas                           | 1, in one region            |
+| Setting                            | Value                                      |
+| ---------------------------------- | ------------------------------------------ |
+| Variable `RAILWAY_DOCKERFILE_PATH` | `packages/relay/Dockerfile`                |
+| Variable `CLIENT_ADDRESS_HEADER`   | `x-real-ip`                                |
+| Health check path                  | `/health`                                  |
+| Replicas                           | 1, in one region, or more with `REDIS_URL` |
 
 ## Limits
 

@@ -13,6 +13,17 @@ pnpm check
 `pnpm check` runs what CI runs: lint, type checks, tests and build. `pnpm format` fixes most lint
 findings, and `pnpm demo` starts the example app with a demo wallet.
 
+A few tests of the relay need Redis, and are skipped without it. To run them too, start one and tell the
+tests where it is:
+
+```bash
+docker run --rm -p 6379:6379 redis:8-alpine
+```
+
+```bash
+TEST_REDIS_URL=redis://localhost:6379 pnpm test
+```
+
 ## Pull requests
 
 - Open an issue first for anything that changes the protocol or a public API.

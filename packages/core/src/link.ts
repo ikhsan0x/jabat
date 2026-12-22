@@ -1,12 +1,14 @@
 import { type LinkKeys, open, seal } from "./crypto.ts";
 import { JabatError } from "./errors.ts";
-import { parseJsonObject } from "./protocol.ts";
+import { MAX_NOTIFY_SECONDS, parseJsonObject } from "./protocol.ts";
 import type { ConnectTransport, Transport } from "./transport.ts";
 
 export interface LinkOptions {
   readonly relayUrl: string;
   readonly keys: LinkKeys;
   readonly connectTransport: ConnectTransport;
+  /** Where the relay announces messages while this side is away. */
+  readonly pushUrl?: string | undefined;
   /**
    * Receives each decrypted message, possibly more than once.
    *
@@ -155,6 +157,11 @@ export class Link {
       throw error;
     }
     this.#transport = transport;
+    if (this.#options.pushUrl) {
+      // Again with every connection, because the relay may have been restarted. If it does not
+      // allow the URL, the wallet still gets its messages when it is opened.
+      transport.notify(keys.inbox, this.#options.pushUrl, MAX_NOTIFY_SECONDS).catch(() => {});
+    }
     for (const outgoing of this.#outgoing) void this.#publish(transport, outgoing);
   }
 

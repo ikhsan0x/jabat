@@ -41,6 +41,7 @@
   },
   "dependencies": {
     "@jabat/core": "workspace:^",
+    "@redis/client": "^6.4.0",
     "ws": "^8.23.4"
   },
   "devDependencies": {

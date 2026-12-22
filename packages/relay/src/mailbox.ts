@@ -15,6 +15,10 @@ export interface MailboxLimits {
 /** What a message costs on top of its payload, roughly. Stops floods of tiny messages. */
 const OVERHEAD_BYTES = 256;
 
+export function messageSize(payload: string): number {
+  return payload.length + OVERHEAD_BYTES;
+}
+
 /** Keeps messages in memory until their subscriber has handled them, or until they expire. */
 export class Mailbox {
   readonly #limits: MailboxLimits;
@@ -30,7 +34,7 @@ export class Mailbox {
 
   /** Returns `null` when there is no room for the message. */
   add(topic: string, payload: string, ttlSeconds: number, sender: string): StoredMessage | null {
-    const size = payload.length + OVERHEAD_BYTES;
+    const size = messageSize(payload);
     const isFull = (): boolean =>
       this.#bytes + size > this.#limits.maxBytes ||
       (this.#bytesOf.get(sender) ?? 0) + size > this.#limits.maxBytesPerSender ||
@@ -65,7 +69,7 @@ export class Mailbox {
     if (!messages || !message) return;
     messages.delete(id);
     if (messages.size === 0) this.#topics.delete(topic);
-    this.#count(message.sender, -(message.payload.length + OVERHEAD_BYTES));
+    this.#count(message.sender, -messageSize(message.payload));
   }
 
   /** Removes everything that has expired. */

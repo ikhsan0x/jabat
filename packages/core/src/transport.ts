@@ -12,6 +12,11 @@ export interface Transport {
   subscribe(topic: string, handler: PayloadHandler): Promise<void>;
   /** Resolves once the relay has the payload, which it keeps for `ttl` seconds. */
   publish(topic: string, payload: string, ttl: number): Promise<void>;
+  /**
+   * Asks the relay to send a POST request to the URL when a message waits in the topic. Rejects if
+   * the relay does not allow the URL.
+   */
+  notify(topic: string, url: string, ttl: number): Promise<void>;
   /** Resolves if the relay still answers. */
   ping(): Promise<void>;
   /** Calls the handler once, when the transport closes, or soon if it already has. */
@@ -77,6 +82,10 @@ export class WebSocketTransport implements Transport {
 
   publish(topic: string, payload: string, ttl: number): Promise<void> {
     return this.#ask((id) => ({ type: "publish", id, topic, payload, ttl }));
+  }
+
+  notify(topic: string, url: string, ttl: number): Promise<void> {
+    return this.#ask((id) => ({ type: "notify", id, topic, url, ttl }));
   }
 
   ping(): Promise<void> {

@@ -1,9 +1,16 @@
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
-import { parseClientFrame, type RelayErrorCode, type RelayFrame } from "@jabat/core/protocol";
+import {
+  type ClientFrame,
+  parseClientFrame,
+  type RelayErrorCode,
+  type RelayFrame,
+} from "@jabat/core/protocol";
 import { type WebSocket, WebSocketServer } from "ws";
 import { addressKey, Clients } from "./clients.ts";
-import { Mailbox, type StoredMessage } from "./mailbox.ts";
+import type { MailboxLimits } from "./mailbox.ts";
+import { PushNotifier } from "./push.ts";
+import { MemoryStore, type MessageHandler, type Store } from "./store.ts";
 
 export interface RelayOptions {
   /** Defaults to `127.0.0.1`, which only this machine can reach. */
@@ -37,6 +44,16 @@ export interface RelayOptions {
    * Otherwise clients can invent an address, and get around the limits.
    */
   readonly clientAddressHeader?: string;
+  /**
+   * Keeps waiting messages in Redis instead of in memory, such as `redis://localhost:6379`. They
+   * then survive a restart, and several relays with the same Redis work as one.
+   */
+  readonly redisUrl?: string;
+  /**
+   * Host names of push services that wallets may use, such as `push.wallet.example`. Defaults to
+   * none, which turns notifications off.
+   */
+  readonly pushHosts?: readonly string[];
   /** How often to check that clients are still there. Defaults to 30 seconds. */
   readonly heartbeatMs?: number;
 }
@@ -54,8 +71,8 @@ const TRY_AGAIN_LATER = 1013;
 /**
  * Starts a relay that delivers encrypted payloads to the subscribers of a topic.
  *
- * It keeps a payload in memory until a subscriber has handled it, or until it expires. It writes
- * nothing to disk and logs nothing. Put it behind a reverse proxy that terminates TLS.
+ * It keeps a payload until a subscriber has handled it, or until it expires: in memory, or in Redis
+ * if there is one. It logs nothing about clients. Put it behind a reverse proxy that terminates TLS.
  */
 export async function startRelay(options: RelayOptions = {}): Promise<Relay> {
   const { host = "127.0.0.1", port = 8787, heartbeatMs = 30_000 } = options;
@@ -65,24 +82,30 @@ export async function startRelay(options: RelayOptions = {}): Promise<Relay> {
   const { maxConnectionsPerAddress = 256, connectionsPerMinute = 300 } = options;
   const { framesPerSecond = 50 } = options;
   const clientAddressHeader = options.clientAddressHeader?.toLowerCase();
-  const mailbox = new Mailbox({
+  const limits: MailboxLimits = {
     maxMessagesPerTopic: maxStoredPerTopic,
     maxBytes: maxStoredBytes,
     maxBytesPerSender: maxStoredBytesPerAddress,
-  });
+  };
+  const store = await createStore(options.redisUrl, limits);
+  const push = new PushNotifier(store, options.pushHosts ?? []);
   const clients = new Clients({
     maxConnections: maxConnectionsPerAddress,
     connectionsPerMinute,
     framesPerSecond,
   });
   const maxQueuedBytes = maxPayloadBytes * (maxStoredPerTopic + EXTRA_QUEUED_FRAMES);
-  const topics = new Map<string, Set<WebSocket>>();
   const responsive = new WeakSet<WebSocket>();
 
   const server = createServer((request, response) => {
     const isHealthCheck = request.method === "GET" && request.url === "/health";
-    response.writeHead(isHealthCheck ? 200 : 404, { "content-type": "application/json" });
-    response.end(JSON.stringify({ status: isHealthCheck ? "ok" : "not_found" }));
+    const [code, status] = !isHealthCheck
+      ? [404, "not_found"]
+      : store.isReady
+        ? [200, "ok"]
+        : [503, "store_unavailable"];
+    response.writeHead(code, { "content-type": "application/json" });
+    response.end(JSON.stringify({ status }));
   });
   const sockets = new WebSocketServer({ noServer: true, maxPayload: maxPayloadBytes });
 
@@ -117,23 +140,67 @@ export async function startRelay(options: RelayOptions = {}): Promise<Relay> {
     else socket.send(JSON.stringify(frame));
   };
 
-  const deliver = (socket: WebSocket, topic: string, { id, payload }: StoredMessage): void => {
-    send(socket, { type: "message", topic, message: id, payload });
-  };
-
   sockets.on("connection", (socket: WebSocket, address: string) => {
-    const subscriptions = new Set<string>();
+    /** The topics of this client, with the functions that stop listening to them. */
+    const subscriptions = new Map<string, Promise<() => Promise<void>>>();
+    let work: Promise<void> = Promise.resolve();
     responsive.add(socket);
     socket.on("pong", () => responsive.add(socket));
     // The `close` event always follows, and does the cleanup.
     socket.on("error", () => {});
     socket.on("close", () => {
-      for (const topic of subscriptions) {
-        const subscribers = topics.get(topic);
-        subscribers?.delete(socket);
-        if (subscribers?.size === 0) topics.delete(topic);
+      for (const listening of subscriptions.values()) {
+        listening.then((stop) => stop()).catch(() => {});
       }
+      subscriptions.clear();
     });
+
+    const deliverFrom =
+      (topic: string): MessageHandler =>
+      ({ id, payload }) => {
+        if (socket.readyState !== socket.OPEN) return;
+        send(socket, { type: "message", topic, message: id, payload });
+      };
+
+    /** Returns why the frame was refused, or `null` when it was handled. */
+    const handle = async (frame: ClientFrame): Promise<RelayErrorCode | null> => {
+      switch (frame.type) {
+        case "ping":
+          return null;
+        case "received":
+          // Only a subscriber can have received it.
+          if (subscriptions.has(frame.topic)) await store.remove(frame.topic, frame.message);
+          return null;
+        case "subscribe": {
+          const { topic } = frame;
+          if (!subscriptions.has(topic)) {
+            if (subscriptions.size >= maxTopicsPerClient) return "too_many_topics";
+            if (socket.readyState !== socket.OPEN) return null;
+            // Listens first, so that no message can fall between the two steps. One that arrives
+            // right now may come twice, which clients expect.
+            const listening = store.listen(topic, deliverFrom(topic));
+            subscriptions.set(topic, listening);
+            await listening;
+          }
+          for (const message of await store.list(topic)) deliverFrom(topic)(message);
+          return null;
+        }
+        case "publish": {
+          const { topic, payload, ttl } = frame;
+          const added = await store.add(topic, payload, ttl, address);
+          if (!added) return "mailbox_full";
+          push.announce(topic, added.id, added.hasListener);
+          return null;
+        }
+        case "notify": {
+          const { topic, url, ttl } = frame;
+          // Only the owner of an inbox can have itself notified about it.
+          if (!subscriptions.has(topic) || !push.isAllowed(url)) return "push_not_allowed";
+          await store.setPushUrl(topic, url, ttl);
+          return null;
+        }
+      }
+    };
 
     socket.on("message", (data, isBinary) => {
       if (!clients.send(address)) {
@@ -146,35 +213,25 @@ export async function startRelay(options: RelayOptions = {}): Promise<Relay> {
         send(socket, { type: "error", id: null, code: "invalid_frame" });
         return;
       }
-      if (frame.type === "received") {
-        // Only a subscriber can have received it.
-        if (subscriptions.has(frame.topic)) mailbox.remove(frame.topic, frame.message);
-        return;
-      }
-
-      const { id } = frame;
-      const refuse = (code: RelayErrorCode): void => send(socket, { type: "error", id, code });
-      if (frame.type === "subscribe") {
-        const { topic } = frame;
-        if (!subscriptions.has(topic) && subscriptions.size >= maxTopicsPerClient) {
-          return refuse("too_many_topics");
+      // One at a time, so that frames take effect in the order in which they were sent.
+      work = work.then(async () => {
+        try {
+          const code = await handle(frame);
+          if (frame.type === "received" || socket.readyState !== socket.OPEN) return;
+          const { id } = frame;
+          send(socket, code ? { type: "error", id, code } : { type: "ack", id });
+        } catch {
+          // The store is away. As above, the client will try again.
+          socket.close(TRY_AGAIN_LATER);
         }
-        subscriptions.add(topic);
-        topics.set(topic, (topics.get(topic) ?? new Set()).add(socket));
-        for (const message of mailbox.list(topic)) deliver(socket, topic, message);
-      } else if (frame.type === "publish") {
-        const { topic, payload, ttl } = frame;
-        const message = mailbox.add(topic, payload, ttl, address);
-        if (!message) return refuse("mailbox_full");
-        for (const subscriber of topics.get(topic) ?? []) deliver(subscriber, topic, message);
-      }
-      send(socket, { type: "ack", id });
+      });
     });
   });
 
   const heartbeat = setInterval(() => {
-    mailbox.sweep();
+    store.sweep();
     clients.sweep();
+    push.sweep();
     for (const socket of sockets.clients) {
       if (!responsive.delete(socket)) socket.terminate();
       else socket.ping();
@@ -187,8 +244,9 @@ export async function startRelay(options: RelayOptions = {}): Promise<Relay> {
       server.off("error", reject);
       resolve();
     });
-  }).catch((error: unknown) => {
+  }).catch(async (error: unknown) => {
     clearInterval(heartbeat);
+    await store.close();
     throw error;
   });
 
@@ -197,12 +255,18 @@ export async function startRelay(options: RelayOptions = {}): Promise<Relay> {
   return {
     url: `ws://${hostname}:${address.port}`,
     close: () =>
-      new Promise((resolve) => {
+      new Promise<void>((resolve) => {
         clearInterval(heartbeat);
         for (const socket of sockets.clients) socket.terminate();
         sockets.close();
         server.close(() => resolve());
         server.closeAllConnections();
-      }),
+      }).then(() => store.close()),
   };
+}
+
+async function createStore(redisUrl: string | undefined, limits: MailboxLimits): Promise<Store> {
+  if (!redisUrl) return new MemoryStore(limits);
+  const { RedisStore } = await import("./redis-store.ts");
+  return RedisStore.connect(redisUrl, limits);
 }

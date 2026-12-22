@@ -135,6 +135,7 @@ answer.
 | `{ "type": "subscribe", "id", "topic" }`                 | `ack`, after every message that was waiting |
 | `{ "type": "publish", "id", "topic", "payload", "ttl" }` | `ack`, once it has the message              |
 | `{ "type": "received", "topic", "message" }`             | Nothing. It forgets the message             |
+| `{ "type": "notify", "id", "topic", "url", "ttl" }`      | `ack`, if it allows the URL. See below      |
 | `{ "type": "ping", "id" }`                               | `ack`                                       |
 
 | Relay sends                                            | When                                                   |
@@ -143,7 +144,7 @@ answer.
 | `{ "type": "error", "id", "code" }`                    | It was refused. `id` is `null` if it could not be read |
 | `{ "type": "message", "topic", "message", "payload" }` | There is a message. `message` is its number            |
 
-Error codes: `invalid_frame`, `too_many_topics` and `mailbox_full`.
+Error codes: `invalid_frame`, `too_many_topics`, `mailbox_full` and `push_not_allowed`.
 
 - The relay keeps a message until a subscriber of its topic confirms it with `received`, or until `ttl`
   seconds have passed. `ttl` is 24 hours at most.
@@ -152,6 +153,15 @@ Error codes: `invalid_frame`, `too_many_topics` and `mailbox_full`.
 - A sender that loses its connection before the `ack` sends the message again.
 - `@jabat/core` uses the time the user has to answer as the `ttl` of a proposal or a request, five
   minutes for answers, and 24 hours for `ready` and `disconnect`.
+
+**Notifications.** With `notify`, a client asks to be told about messages that wait in an inbox it has
+subscribed to, for `ttl` seconds, seven days at most. When a message arrives and nobody has confirmed it
+within a few seconds, the relay sends a POST request without a body to the URL. The URL belongs to the
+wallet's own push service, which wakes up the device. It should identify the device, and be hard to guess.
+
+Relays accept only `https:` URLs with hosts that their operator allows, and may allow none. A client asks
+again with every connection, and works without notifications if it is refused. A notification can be missing or
+come without a message, so it is only a hint to connect.
 
 A relay can refuse connections with HTTP status 429 or 503, and close them with code 1013 when a client
 sends too much. Wait longer after each failed or short connection, up to 30 seconds, and add some randomness
@@ -174,10 +184,11 @@ sender, showing a request to the user twice, and taking the place of either peer
   also earlier ones they recorded, and can send requests. The user still has to approve each request. In a
   browser, any script that runs in the app's page can read it.
 - **Traffic data.** The relay sees IP addresses, topics, timing and message sizes.
-- **Availability.** The relay can drop messages or connections. It keeps messages in memory only, so a
-  restart loses them.
+- **Availability.** The relay can drop messages or connections. A relay without Redis loses
+  waiting messages when it restarts.
 - **A malicious URI's relay.** The wallet connects to the relay that the URI names, which reveals its IP
   address to that server.
+- **The push service.** It learns when a message waits for a device, but not from which app.
 
 ## Test vectors
 

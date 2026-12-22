@@ -9,6 +9,7 @@ export interface SessionLinkOptions {
   readonly role: Role;
   readonly record: SessionRecord;
   readonly connectTransport: ConnectTransport;
+  readonly pushUrl?: string | undefined;
   readonly onMessage: (message: SessionMessage, confirm: () => void) => void;
 }
 
@@ -21,12 +22,13 @@ export class SessionLink {
   /** Over for good, as opposed to closed for now. */
   #isOver = false;
 
-  constructor({ role, record, connectTransport, onMessage }: SessionLinkOptions) {
+  constructor({ role, record, connectTransport, pushUrl, onMessage }: SessionLinkOptions) {
     this.setExpiry(record.expiresAt);
     this.#link = Link.start({
       relayUrl: record.relayUrl,
       keys: deriveSessionKeys(role, record.secret),
       connectTransport,
+      pushUrl,
       onMessage: (value, confirm) => {
         const message = parseSessionMessage(value);
         if (!message || !this.#isOpen) return;

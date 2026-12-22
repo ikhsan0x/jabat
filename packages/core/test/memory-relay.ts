@@ -101,6 +101,7 @@ export class MemoryRelay {
           queueMicrotask(() => deliver(id, payload));
         }
       },
+      notify: async () => assertOpen(),
       ping: async () => assertOpen(),
       onClose: (handler) => {
         if (isOpen()) closeHandlers.push(handler);

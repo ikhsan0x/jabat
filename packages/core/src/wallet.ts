@@ -44,6 +44,11 @@ export interface WalletSessionOptions {
    * If this returns a promise, the wallet waits for it before it shows a request.
    */
   readonly onChange?: (saved: string) => unknown;
+  /**
+   * An HTTPS URL of your push service that wakes up this device. The relay sends an empty POST
+   * request to it when a message waits and the wallet is away, if its operator allows your host.
+   */
+  readonly pushUrl?: string;
 }
 
 export interface OpenPairingOptions {
@@ -263,6 +268,7 @@ export class WalletSession {
       role: "wallet",
       record: { ...record, expiresAt: Math.min(expiresAt, confirmBy ?? expiresAt) },
       connectTransport,
+      pushUrl: options.pushUrl,
       onMessage: (message, confirm) => void this.#receive(message, confirm),
     });
   }
