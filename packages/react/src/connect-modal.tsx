@@ -4,7 +4,7 @@ import { Dialog } from "./dialog.tsx";
 import { CopyButton, FingerprintTile, Pane, QrTile, Row, Tile } from "./parts.tsx";
 import { useJabat, useJabatStore } from "./provider.tsx";
 import { QrCode } from "./qr-code.tsx";
-import { installAdvice, type SuggestedWallet } from "./wallets/suggested-wallet.ts";
+import { installAdvice, openInApp, type SuggestedWallet } from "./wallets/suggested-wallet.ts";
 import { useSuggestedWallets } from "./wallets/use-suggested-wallets.ts";
 
 export interface ConnectModalProps {
@@ -149,6 +149,16 @@ function WalletList({
   const shownInstalled = installed.filter(matches);
   const shownSuggestions = suggestions.filter(matches);
   const isEmpty = shownInstalled.length === 0 && shownSuggestions.length === 0;
+  const toSuggestion = (wallet: SuggestedWallet, action: string): ReactElement => (
+    <Row
+      key={wallet.chromeId}
+      tile={<Tile {...wallet} />}
+      name={wallet.name}
+      action={action}
+      isSelected={selection.kind === "suggested" && selection.wallet === wallet}
+      onClick={() => onChoose({ kind: "suggested", wallet })}
+    />
+  );
 
   return (
     <>
@@ -193,17 +203,14 @@ function WalletList({
             />
           )}
         </WalletGroup>
-        <WalletGroup title="More wallets" wallets={shownSuggestions}>
-          {(wallet) => (
-            <Row
-              key={wallet.chromeId}
-              tile={<Tile {...wallet} />}
-              name={wallet.name}
-              action="Get"
-              isSelected={selection.kind === "suggested" && selection.wallet === wallet}
-              onClick={() => onChoose({ kind: "suggested", wallet })}
-            />
-          )}
+        <WalletGroup title="Open in an app" wallets={shownSuggestions.filter(openInApp)}>
+          {(wallet) => toSuggestion(wallet, "Open")}
+        </WalletGroup>
+        <WalletGroup
+          title="More wallets"
+          wallets={shownSuggestions.filter((wallet) => !openInApp(wallet))}
+        >
+          {(wallet) => toSuggestion(wallet, "Get")}
         </WalletGroup>
         {query && isEmpty && (
           <p className="jabat-empty" role="status">
@@ -297,6 +304,23 @@ function ApprovalPane({ wallet }: { readonly wallet: ExtensionWallet }): ReactEl
 
 function InstallPane({ wallet }: { readonly wallet: SuggestedWallet }): ReactElement {
   const { url, label, text, needsReload } = installAdvice(wallet);
+  const appUrl = openInApp(wallet);
+  if (appUrl) {
+    return (
+      <Pane
+        title={`Open in ${wallet.name}`}
+        text={`This page opens again inside the app. Connect there, and choose ${wallet.name}.`}
+        picture={<Tile {...wallet} />}
+      >
+        <a className="jabat-button" href={appUrl} target="_blank" rel="noreferrer">
+          Open {wallet.name}
+        </a>
+        <a className="jabat-button jabat-secondary" href={url} target="_blank" rel="noreferrer">
+          {label}
+        </a>
+      </Pane>
+    );
+  }
   return (
     <Pane title={`Get ${wallet.name}`} text={text} picture={<Tile {...wallet} />}>
       <a className="jabat-button" href={url} target="_blank" rel="noreferrer">

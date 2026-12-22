@@ -46,6 +46,18 @@ in the pull request:
 - `website` is the one its store page names.
 - The icon is the one in the extension, as a 96 by 96 pixel WebP file.
 
+`appLink` is optional. It opens the app the user is on inside the wallet's phone app, and needs this evidence:
+
+- The documentation of the wallet describes the link: [MetaMask](https://docs.metamask.io/metamask-connect/evm/guides/metamask-exclusive/use-deeplinks/),
+  [Phantom](https://docs.phantom.com/phantom-deeplinks/other-methods/browse),
+  [Coinbase Wallet](https://docs.cdp.coinbase.com/coinbase-wallet/developer-guidance/mobile-dapp-integration),
+  [OKX Wallet](https://web3.okx.com/onchainos/dev-docs/sdks/app-universal-link),
+  [Ronin Wallet](https://docs.skymavis.com/ronin/wallet/guides/use-deep-links),
+  [Backpack](https://docs.backpack.app/deeplinks/other-methods/browse) and
+  [Bitget Wallet](https://web3.bitget.com/en/docs/configuration/deeplink).
+- The domain of the link names the app in `/.well-known/apple-app-site-association` and
+  `/.well-known/assetlinks.json`. That is why Trust Wallet has none: its domain names no app.
+
 ## Changing the protocol
 
 A change to the bytes on the wire has to update [docs/PROTOCOL.md](docs/PROTOCOL.md) and, where they

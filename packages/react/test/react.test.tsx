@@ -473,6 +473,41 @@ describe("wallet suggestions", () => {
     expect(screen.getByRole("status").textContent).toContain("nonsense");
   });
 
+  describe("on a phone", () => {
+    beforeEach(() => {
+      vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (iPhone) Mobile/15E148 Safari" });
+      vi.stubGlobal("location", new URL("https://app.example/swap?token=private#secret"));
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("opens the page inside the wallet's app, and still offers to get it", async () => {
+      render(<App />);
+      await openModal();
+      fireEvent.click(await screen.findByRole("button", { name: /MetaMask\s*Open/ }));
+      expect(screen.getByRole("link", { name: "Open MetaMask" }).getAttribute("href")).toBe(
+        "https://link.metamask.io/dapp/app.example/swap",
+      );
+      expect(screen.getByRole("link", { name: "Get the app" }).getAttribute("href")).toBe(
+        "https://metamask.io/",
+      );
+    });
+
+    it("does not promise that for wallets without such a link", async () => {
+      render(<App />);
+      await openModal();
+      fireEvent.click(await screen.findByRole("button", { name: /Rabby Wallet\s*Get/ }));
+      expect(screen.queryByRole("link", { name: /^Open/ })).toBeNull();
+      expect(screen.getByRole("link", { name: "Get the app" })).toBeDefined();
+    });
+
+    it("does not promise that for a page without TLS, which the apps refuse", async () => {
+      vi.stubGlobal("location", new URL("http://192.168.0.2:5173/"));
+      render(<App />);
+      await openModal();
+      expect(await screen.findByRole("button", { name: /MetaMask\s*Get/ })).toBeDefined();
+    });
+  });
+
   it("suggests nothing when the app uses no eip155 chain", async () => {
     config = { ...config, chains: ["solana:mainnet"] };
     render(<App />);
@@ -488,12 +523,45 @@ describe("wallet catalog", () => {
     unique(catalog.map(({ name }) => name));
     unique(catalog.map(({ chromeId }) => chromeId));
     unique(catalog.flatMap(({ rdns }) => rdns));
-    for (const { rdns, icon, website, chromeId } of catalog) {
+    for (const { rdns, icon, website, chromeId, hasApp, appLink } of catalog) {
+      if (appLink) expect(hasApp).toBe(true);
       expect(rdns.length).toBeGreaterThan(0);
       expect(icon).toMatch(/\.webp$/);
       expect(new URL(website).protocol).toBe("https:");
       expect(chromeId).toMatch(/^[a-p]{32}$/);
     }
+  });
+});
+
+describe("links into the wallets' apps", () => {
+  // As in the documentation of each wallet. CONTRIBUTING.md says where that is.
+  it.each([
+    ["MetaMask", "https://link.metamask.io/dapp/app.example/a%20b"],
+    [
+      "Phantom",
+      "https://phantom.com/ul/browse/https%3A%2F%2Fapp.example%2Fa%2520b?ref=https%3A%2F%2Fapp.example%2Fa%2520b",
+    ],
+    ["Coinbase Wallet", "https://go.cb-w.com/dapp?cb_url=https%3A%2F%2Fapp.example%2Fa%2520b"],
+    [
+      "OKX Wallet",
+      "https://web3.okx.com/download?deeplink=okx%3A%2F%2Fwallet%2Fdapp%2Furl%3FdappUrl%3Dhttps%253A%252F%252Fapp.example%252Fa%252520b",
+    ],
+    [
+      "Ronin Wallet",
+      "https://wallet.roninchain.com/in_app_browser?url=https%3A%2F%2Fapp.example%2Fa%2520b",
+    ],
+    [
+      "Backpack",
+      "https://backpack.app/ul/v1/browse/https%3A%2F%2Fapp.example%2Fa%2520b?ref=https%3A%2F%2Fapp.example%2Fa%2520b",
+    ],
+    ["Bitget Wallet", "https://bkcode.vip?action=dapp&url=https%3A%2F%2Fapp.example%2Fa%2520b"],
+  ])("%s", (name, expected) => {
+    const wallet = catalog.find((candidate) => candidate.name === name);
+    expect(wallet?.appLink?.("https://app.example/a%20b")).toBe(expected);
+  });
+
+  it("are all covered above", () => {
+    expect(catalog.filter(({ appLink }) => appLink)).toHaveLength(7);
   });
 });
 

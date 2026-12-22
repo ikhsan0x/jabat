@@ -11,6 +11,8 @@ export interface SuggestedWallet {
   readonly chromeId: string;
   /** Whether there is a phone app too. */
   readonly hasApp: boolean;
+  /** Returns a link that opens a page in the browser inside the phone app, if the app has one. */
+  readonly appLink?: (url: string) => string;
 }
 
 export function isInstalled(
@@ -46,6 +48,18 @@ export function installAdvice({ chromeId, website }: SuggestedWallet): InstallAd
     text: "It is not in this browser yet. Install it, then reload this page.",
     needsReload: true,
   };
+}
+
+/**
+ * Returns a link that opens this page inside the wallet's phone app, where the wallet is available
+ * like an extension. Returns `null` on other devices, and for wallets that have no such link.
+ */
+export function openInApp({ appLink }: SuggestedWallet): string | null {
+  const { protocol, origin, pathname } = window.location;
+  if (!appLink || !isPhone() || protocol !== "https:") return null;
+  // Without the app, the browser follows the link, so the maker of the wallet sees the address.
+  // What comes after the path can be private, such as a token.
+  return appLink(origin + pathname);
 }
 
 /** Phone browsers run no wallet extensions, only the wallets' own apps can help there. */

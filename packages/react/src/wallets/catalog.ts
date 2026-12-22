@@ -39,8 +39,8 @@ import type { SuggestedWallet } from "./suggested-wallet.ts";
  * Extension wallets to suggest when they are not installed, most used first.
  *
  * Each `rdns` was read from the code of the published extension, because the public lists have
- * several wrong ones. CONTRIBUTING.md explains how to add a wallet. A wallet that is missing here
- * still shows up as soon as the user has it installed.
+ * several wrong ones. Each `appLink` comes from the documentation of the wallet. CONTRIBUTING.md
+ * explains how to add a wallet. One that is missing here still shows up when it is installed.
  */
 export const catalog: readonly SuggestedWallet[] = [
   {
@@ -50,6 +50,7 @@ export const catalog: readonly SuggestedWallet[] = [
     website: "https://metamask.io/",
     chromeId: "nkbihfbeogaeaoehlefnkodbefgpgknn",
     hasApp: true,
+    appLink: (url) => `https://link.metamask.io/dapp/${url.replace("https://", "")}`,
   },
   {
     name: "Binance Wallet",
@@ -66,6 +67,8 @@ export const catalog: readonly SuggestedWallet[] = [
     website: "https://phantom.com/",
     chromeId: "bfnaelmomeimhlpmgjnjophhpkkoljpa",
     hasApp: true,
+    appLink: (url) =>
+      `https://phantom.com/ul/browse/${encodeURIComponent(url)}?ref=${encodeURIComponent(url)}`,
   },
   {
     name: "Coinbase Wallet",
@@ -74,6 +77,7 @@ export const catalog: readonly SuggestedWallet[] = [
     website: "https://wallet.coinbase.com/",
     chromeId: "hnfanknocfeofbddgcijnmhnfnkdnaad",
     hasApp: true,
+    appLink: (url) => `https://go.cb-w.com/dapp?cb_url=${encodeURIComponent(url)}`,
   },
   {
     name: "OKX Wallet",
@@ -82,6 +86,10 @@ export const catalog: readonly SuggestedWallet[] = [
     website: "https://web3.okx.com/",
     chromeId: "mcohilncbfahbmgdjkbpemcciiolgcge",
     hasApp: true,
+    appLink: (url) => {
+      const appUrl = `okx://wallet/dapp/url?dappUrl=${encodeURIComponent(url)}`;
+      return `https://web3.okx.com/download?deeplink=${encodeURIComponent(appUrl)}`;
+    },
   },
   {
     name: "Trust Wallet",
@@ -106,6 +114,7 @@ export const catalog: readonly SuggestedWallet[] = [
     website: "https://wallet.roninchain.com/",
     chromeId: "fnjhmkhhmkbjkkabndcnnogagogbneec",
     hasApp: true,
+    appLink: (url) => `https://wallet.roninchain.com/in_app_browser?url=${encodeURIComponent(url)}`,
   },
   {
     name: "Rabby Wallet",
@@ -122,6 +131,8 @@ export const catalog: readonly SuggestedWallet[] = [
     website: "https://backpack.app/",
     chromeId: "aflkmfhebedbjioipglgcbcmnbpgliof",
     hasApp: true,
+    appLink: (url) =>
+      `https://backpack.app/ul/v1/browse/${encodeURIComponent(url)}?ref=${encodeURIComponent(url)}`,
   },
   {
     name: "Bitget Wallet",
@@ -130,6 +141,7 @@ export const catalog: readonly SuggestedWallet[] = [
     website: "https://web3.bitget.com/",
     chromeId: "jiidiaalihmmhddjgbnbgdfflelocpak",
     hasApp: true,
+    appLink: (url) => `https://bkcode.vip?action=dapp&url=${encodeURIComponent(url)}`,
   },
   {
     name: "Bybit Wallet",

@@ -75,7 +75,8 @@ function Instructions(): ReactElement {
         <dt>With one phone</dt>
         <dd>
           Choose <b>Connect wallet</b>, <b>Phone wallet</b> and <b>Open in wallet</b>. Come back to
-          this tab when you have approved.
+          this tab when you have approved. Or pick a wallet under <b>Open in an app</b>, such as
+          MetaMask, and connect inside its app.
         </dd>
         <dt>With a browser extension</dt>
         <dd>

@@ -16,8 +16,12 @@ The modal lists, in this order:
 3. **Installed**: every extension that announces itself, known to Jabat or not. That is EIP-6963 for
    `eip155` chains, where `window.ethereum` stands in if none does, and the Wallet Standard for `solana`
    chains.
-4. **More wallets**: well-known extensions to install, for apps with an `eip155` chain. They load only
-   when the modal opens.
+4. **Open in an app**, on phones: wallets whose app has a browser of its own, such as MetaMask, Phantom and
+   Coinbase Wallet. The page opens again in there, where the wallet works like an extension. Only the
+   address up to the path goes along, because the rest could be private.
+5. **More wallets**: other well-known wallets to install.
+
+The last two are for apps with an `eip155` chain, and load only when the modal opens.
 
 ## A wallet that opens with a fingerprint
 
