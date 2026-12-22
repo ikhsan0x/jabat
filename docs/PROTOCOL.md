@@ -153,6 +153,10 @@ Error codes: `invalid_frame`, `too_many_topics` and `mailbox_full`.
 - `@jabat/core` uses the time the user has to answer as the `ttl` of a proposal or a request, five
   minutes for answers, and 24 hours for `ready` and `disconnect`.
 
+A relay can refuse connections with HTTP status 429 or 503, and close them with code 1013 when a client
+sends too much. Wait longer after each failed or short connection, up to 30 seconds, and add some randomness
+so that clients do not all return at the same moment.
+
 A connection can look open long after the network is gone. Treat ten seconds without an `ack` as a lost
 connection, and send a `ping` when the app returns to the foreground.
 

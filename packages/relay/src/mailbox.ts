@@ -2,11 +2,14 @@ export interface StoredMessage {
   readonly id: number;
   readonly payload: string;
   readonly expiresAt: number;
+  /** Who takes up the memory. */
+  readonly sender: string;
 }
 
 export interface MailboxLimits {
   readonly maxMessagesPerTopic: number;
   readonly maxBytes: number;
+  readonly maxBytesPerSender: number;
 }
 
 /** What a message costs on top of its payload, roughly. Stops floods of tiny messages. */
@@ -16,6 +19,8 @@ const OVERHEAD_BYTES = 256;
 export class Mailbox {
   readonly #limits: MailboxLimits;
   readonly #topics = new Map<string, Map<number, StoredMessage>>();
+  /** How much the messages of each sender take up. */
+  readonly #bytesOf = new Map<string, number>();
   #bytes = 0;
   #nextId = 0;
 
@@ -24,10 +29,11 @@ export class Mailbox {
   }
 
   /** Returns `null` when there is no room for the message. */
-  add(topic: string, payload: string, ttlSeconds: number): StoredMessage | null {
+  add(topic: string, payload: string, ttlSeconds: number, sender: string): StoredMessage | null {
     const size = payload.length + OVERHEAD_BYTES;
     const isFull = (): boolean =>
       this.#bytes + size > this.#limits.maxBytes ||
+      (this.#bytesOf.get(sender) ?? 0) + size > this.#limits.maxBytesPerSender ||
       (this.#topics.get(topic)?.size ?? 0) >= this.#limits.maxMessagesPerTopic;
     if (isFull()) {
       this.sweep();
@@ -37,10 +43,11 @@ export class Mailbox {
       id: this.#nextId++,
       payload,
       expiresAt: Date.now() + ttlSeconds * 1000,
+      sender,
     };
     const messages = this.#topics.get(topic) ?? new Map<number, StoredMessage>();
     this.#topics.set(topic, messages.set(message.id, message));
-    this.#bytes += size;
+    this.#count(sender, size);
     return message;
   }
 
@@ -58,7 +65,7 @@ export class Mailbox {
     if (!messages || !message) return;
     messages.delete(id);
     if (messages.size === 0) this.#topics.delete(topic);
-    this.#bytes -= message.payload.length + OVERHEAD_BYTES;
+    this.#count(message.sender, -(message.payload.length + OVERHEAD_BYTES));
   }
 
   /** Removes everything that has expired. */
@@ -69,5 +76,12 @@ export class Mailbox {
         if (expiresAt <= now) this.remove(topic, id);
       }
     }
+  }
+
+  #count(sender: string, size: number): void {
+    this.#bytes += size;
+    const bytes = (this.#bytesOf.get(sender) ?? 0) + size;
+    if (bytes > 0) this.#bytesOf.set(sender, bytes);
+    else this.#bytesOf.delete(sender);
   }
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { startRelay } from "./index.ts";
 
-const { HOST = "127.0.0.1", PORT = "8787" } = process.env;
+const { HOST = "127.0.0.1", PORT = "8787", CLIENT_ADDRESS_HEADER } = process.env;
 const port = Number(PORT);
 if (!Number.isInteger(port) || port < 0 || port > 65_535) {
   console.error(`PORT must be a number from 0 to 65535, not "${PORT}"`);
@@ -9,7 +9,11 @@ if (!Number.isInteger(port) || port < 0 || port > 65_535) {
 }
 
 try {
-  const relay = await startRelay({ host: HOST, port });
+  const relay = await startRelay({
+    host: HOST,
+    port,
+    ...(CLIENT_ADDRESS_HEADER && { clientAddressHeader: CLIENT_ADDRESS_HEADER }),
+  });
   console.log(`Jabat relay listening on ${relay.url}`);
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.once(signal, () => void relay.close());

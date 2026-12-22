@@ -25,6 +25,8 @@ interface OutgoingMessage {
 
 const FIRST_RETRY_MS = 500;
 const LONGEST_RETRY_MS = 30_000;
+/** A connection that ends sooner counts as a failure, or a busy relay would be hit without pause. */
+const STABLE_AFTER_MS = 10_000;
 /** How long a closing link tries to deliver its last message. */
 const GOODBYE_TIMEOUT_MS = 3_000;
 
@@ -162,14 +164,16 @@ export class Link {
       if (!this.#transport) {
         try {
           await this.#connect();
-          failures = 0;
         } catch {
           await this.#wait(failures++);
           continue;
         }
       }
+      const connectedAt = Date.now();
       await new Promise<void>((resolve) => this.#transport?.onClose(resolve));
       this.#transport = null;
+      if (Date.now() - connectedAt >= STABLE_AFTER_MS) failures = 0;
+      else await this.#wait(failures++);
     }
   }
 

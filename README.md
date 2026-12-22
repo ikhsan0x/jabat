@@ -83,7 +83,6 @@ Read [docs/WALLETS.md](docs/WALLETS.md). Wallets that are not written in JavaScr
 ## Not there yet
 
 - Push notifications, so that a wallet that is closed can announce a request.
-- Rate limiting in the relay, which a public relay needs.
 - An independent security audit.
 
 ## Contributing

@@ -283,6 +283,24 @@ describe("lost connections", () => {
     await expect(answer).resolves.toBe("signed");
   });
 
+  it("do not make clients hammer a relay that keeps hanging up", async () => {
+    vi.useFakeTimers();
+    const { app } = await connect();
+    let connections = 0;
+    const session = resumeAppSession(app.save(), {
+      connectTransport: async (url) => {
+        connections++;
+        const transport = await relay.connect(url);
+        setTimeout(() => transport.close(), 1);
+        return transport;
+      },
+    });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(connections).toBeGreaterThan(3);
+    expect(connections).toBeLessThan(15);
+    session.close();
+  });
+
   it("work out when app and wallet share a phone, and are never awake together", async () => {
     const browser = relay.device();
     const phone = relay.device();

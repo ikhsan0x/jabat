@@ -190,6 +190,65 @@ describe("relay", () => {
     client.close();
   });
 
+  it("turns away addresses that open too many connections", async () => {
+    const strict = await startRelay({
+      port: 0,
+      maxConnectionsPerAddress: 1,
+      clientAddressHeader: "X-Real-IP",
+    });
+    /** Connects as the proxy would on behalf of the address. Returns the HTTP status. */
+    const connectAs = (address: string) =>
+      new Promise((resolve, reject) => {
+        const socket = new RawSocket(strict.url, { headers: { "x-real-ip": address } });
+        socket.on("open", () => resolve(101));
+        socket.on("unexpected-response", (_request, response) => resolve(response.statusCode));
+        socket.on("error", reject);
+      });
+    expect(await connectAs("203.0.113.1")).toBe(101);
+    expect(await connectAs("203.0.113.1")).toBe(429);
+    expect(await connectAs("203.0.113.2")).toBe(101);
+    // Only the proxy itself can add to the list, so what a client puts first does not count.
+    expect(await connectAs("203.0.113.3, 203.0.113.1")).toBe(429);
+    await strict.close();
+  });
+
+  it("ignores the header when it was not told to trust it", async () => {
+    const strict = await startRelay({ port: 0, maxConnectionsPerAddress: 1 });
+    const statuses = ["203.0.113.1", "203.0.113.2"].map(
+      (address) =>
+        new Promise((resolve) => {
+          const socket = new RawSocket(strict.url, { headers: { "x-real-ip": address } });
+          socket.on("open", () => resolve(101));
+          socket.on("unexpected-response", (_request, response) => resolve(response.statusCode));
+        }),
+    );
+    expect((await Promise.all(statuses)).sort()).toEqual([101, 429]);
+    await strict.close();
+  });
+
+  it("turns everyone away when it is full", async () => {
+    const small = await startRelay({ port: 0, maxConnections: 0 });
+    const status = await new Promise((resolve) => {
+      const socket = new RawSocket(small.url);
+      socket.on("unexpected-response", (_request, response) => resolve(response.statusCode));
+    });
+    expect(status).toBe(503);
+    await small.close();
+  });
+
+  it("closes clients that send too much, and serves them again later", async () => {
+    const strict = await startRelay({ port: 0, framesPerSecond: 5 });
+    const socket = new RawSocket(strict.url);
+    await new Promise((resolve) => socket.on("open", resolve));
+    for (let id = 0; id < 60; id++) socket.send(JSON.stringify({ type: "ping", id }));
+    expect(await new Promise((resolve) => socket.on("close", resolve))).toBe(1013);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    const again = await WebSocketTransport.connect(strict.url);
+    await expect(again.ping()).resolves.toBeUndefined();
+    again.close();
+    await strict.close();
+  });
+
   it("refuses malformed frames and closes on oversized ones", async () => {
     const refusal = { type: "error", id: null, code: "invalid_frame" };
     const malformed = [
