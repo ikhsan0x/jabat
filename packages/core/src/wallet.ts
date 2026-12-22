@@ -247,6 +247,7 @@ export class WalletSession {
   readonly #options: WalletSessionOptions;
   /** Survives restarts, so that neither the relay nor a retry can show a request twice. */
   readonly #seenRequests: Set<string>;
+  readonly #working = new Set<Promise<void>>();
   #confirmBy: number | null;
 
   /** @internal */
@@ -269,7 +270,10 @@ export class WalletSession {
       record: { ...record, expiresAt: Math.min(expiresAt, confirmBy ?? expiresAt) },
       connectTransport,
       pushUrl: options.pushUrl,
-      onMessage: (message, confirm) => void this.#receive(message, confirm),
+      onMessage: (message, confirm) => {
+        const work = this.#receive(message, confirm).finally(() => this.#working.delete(work));
+        this.#working.add(work);
+      },
     });
   }
 
@@ -281,6 +285,15 @@ export class WalletSession {
   /** Checks the connection now. Call it when a phone app comes back to the foreground. */
   reconnect(): void {
     this.#link.reconnect();
+  }
+
+  /**
+   * Resolves once every request has been answered and the relay has the answers.
+   *
+   * Wait for it before you close the window of a wallet that runs in the browser.
+   */
+  async idle(): Promise<void> {
+    while (this.#working.size > 0) await Promise.all(this.#working);
   }
 
   /** Ends the session for both sides. */

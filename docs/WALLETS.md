@@ -98,6 +98,27 @@ the user opens it, resume the session, and the request arrives.
 The operator of the relay has to allow your host. If they do not, everything works as without `pushUrl`. The
 app chooses the relay, so treat notifications as a convenience.
 
+## A wallet in the browser
+
+Apps can offer your wallet in the connect window, next to the QR code, if it runs on a website. With
+[`@jabat/passkey`](../packages/passkey/README.md) it can open with a fingerprint and needs no installation. The app
+sets `passkeyWallet` in its config to the address of your page, and Jabat opens that page in a small window
+with one of these after the `#`:
+
+| After the `#`                  | What to do                                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------------ |
+| `jabat:…`                      | Open the pairing URI, let the user open or create their wallet, and show the proposal      |
+| `request`                      | The app is waiting for an answer. Resume the session, and show the request when it arrives |
+| `backup`, `phrase`, `passkeys` | Show the page for the backup, the recovery phrase or the passkeys                          |
+
+- **Listen for `hashchange` too.** The window may be open already. Clear the address once you have read it.
+- **Wait for `session.idle()` before you close the window.** Then the relay has the answer.
+- **Let go of the session while your page is hidden**, with `session.close()`, unless a request is open. Otherwise
+  a forgotten tab receives the request that the window in front is waiting for.
+- **Use a domain of your own** that runs no other scripts, and forbid framing with `frame-ancestors 'none'`.
+
+The [example](../examples/react-app/src/passkey) does all of this.
+
 ## Keep your users safe
 
 - **Treat `metadata` as a claim.** Show the app's name and URL as unverified, next to a question the user can

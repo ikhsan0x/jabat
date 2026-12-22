@@ -9,6 +9,7 @@ await server.listen();
 const url = server.resolvedUrls?.local[0] ?? "";
 console.log(`App:         ${url}`);
 console.log(`Demo wallet: ${url}wallet.html`);
+console.log(`Fingerprint: ${url}passkey.html`);
 console.log(`Relay:       ${relay.url}`);
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

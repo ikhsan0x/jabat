@@ -18,6 +18,8 @@ other directly, and whoever carries the messages cannot read them.
   for Solana, through the [Wallet Standard](https://github.com/wallet-standard/wallet-standard), behind the
   same `Session` interface. The connect window lists every one that is installed, and suggests well-known
   Ethereum ones that are not.
+- **Wallets that open with a fingerprint**, with an encrypted backup in the user's own Google Drive. Nobody
+  has to install anything or remember a password.
 - **End-to-end encryption.** Relays forward messages that they cannot read.
 - **Sessions that last.** Users stay connected for up to seven days, through lost connections, reloads and
   restarts. App and wallet can be on the same phone.
@@ -25,19 +27,20 @@ other directly, and whoever carries the messages cannot read them.
 
 ## Packages
 
-| Package                          | For                                                          |
-| -------------------------------- | ------------------------------------------------------------ |
-| [`@jabat/core`](packages/core)   | Apps and wallets, in any JavaScript runtime with `WebSocket` |
-| [`@jabat/react`](packages/react) | React apps: hook, connect button and modal                   |
-| [`@jabat/wagmi`](packages/wagmi) | Apps that use wagmi: connector                               |
-| [`@jabat/relay`](packages/relay) | Running a relay                                              |
+| Package                              | For                                                          |
+| ------------------------------------ | ------------------------------------------------------------ |
+| [`@jabat/core`](packages/core)       | Apps and wallets, in any JavaScript runtime with `WebSocket` |
+| [`@jabat/react`](packages/react)     | React apps: hook, connect button and modal                   |
+| [`@jabat/wagmi`](packages/wagmi)     | Apps that use wagmi: connector                               |
+| [`@jabat/passkey`](packages/passkey) | Wallets in the browser that open with a fingerprint          |
+| [`@jabat/relay`](packages/relay)     | Running a relay                                              |
 
 The packages are not on npm yet. To try them, run the demo.
 
 ## Try the demo
 
-Online at **[jabat.kevincode.space](https://jabat.kevincode.space)**, with a phone, a browser extension or
-both. Or run it yourself. You need Node.js 22.18 or later and [pnpm](https://pnpm.io).
+Online at **[jabat.kevincode.space](https://jabat.kevincode.space)**, with your fingerprint, a phone or a
+browser extension. Or run it yourself. You need Node.js 22.18 or later and [pnpm](https://pnpm.io).
 
 ```bash
 pnpm install

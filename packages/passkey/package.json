@@ -1,0 +1,43 @@
+{
+  "name": "@jabat/passkey",
+  "version": "0.1.0",
+  "description": "Crypto wallets that open with a fingerprint, with an encrypted backup.",
+  "keywords": [
+    "wallet",
+    "web3",
+    "passkey",
+    "webauthn",
+    "backup"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/ikhsan0x/jabat/tree/main/packages/passkey#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ikhsan0x/jabat.git",
+    "directory": "packages/passkey"
+  },
+  "bugs": "https://github.com/ikhsan0x/jabat/issues",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./dist/index.js",
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@noble/ciphers": "^2.5.0",
+    "@noble/hashes": "^2.5.1",
+    "@scure/base": "^2.5.1",
+    "@scure/bip39": "^2.5.0"
+  }
+}

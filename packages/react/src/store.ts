@@ -11,6 +11,13 @@ import {
   type Session,
   watchExtensions,
 } from "@jabat/core";
+import {
+  canOpenWindow,
+  openWalletWindow,
+  type PasskeyWallet,
+  type PasskeyWalletPage,
+  WindowSession,
+} from "./passkey-wallet.ts";
 import { ConnectionMemory, type SavedConnection, type SessionStorage } from "./storage.ts";
 
 export interface JabatConfig {
@@ -18,6 +25,8 @@ export interface JabatConfig {
   readonly metadata: AppMetadata;
   /** CAIP-2 ids of the chains the app asks for, such as `eip155:1`. */
   readonly chains: readonly string[];
+  /** A wallet to offer that opens with a fingerprint. Without it, the modal offers none. */
+  readonly passkeyWallet?: PasskeyWallet;
   /**
    * Where to remember the connection, so that it survives a reload. Defaults to `localStorage`.
    * Use `null` to forget it with the page.
@@ -29,10 +38,18 @@ export interface JabatConfig {
   readonly connectTransport?: ConnectTransport;
 }
 
+/**
+ * The window of the passkey wallet: `closed` while nothing needs it, `opened` once it was, and
+ * `blocked` when the browser wants the user to click first.
+ */
+export type WalletWindow = "closed" | "opened" | "blocked";
+
 interface Disconnected {
   readonly status: "disconnected";
   readonly uri: null;
   readonly wallet: null;
+  readonly passkeyWallet: null;
+  readonly walletWindow: "closed";
   readonly session: null;
   readonly accounts: readonly [];
   /** Why the last attempt failed, if it did. */
@@ -45,6 +62,9 @@ interface Connecting {
   readonly uri: string | null;
   /** The extension wallet that is asking the user, or `null` when pairing by QR code. */
   readonly wallet: ExtensionWallet | null;
+  /** The passkey wallet, if the user chose that one. */
+  readonly passkeyWallet: PasskeyWallet | null;
+  readonly walletWindow: WalletWindow;
   readonly session: null;
   readonly accounts: readonly [];
   readonly error: null;
@@ -54,6 +74,8 @@ interface Connected {
   readonly status: "connected";
   readonly uri: null;
   readonly wallet: ExtensionWallet | null;
+  readonly passkeyWallet: PasskeyWallet | null;
+  readonly walletWindow: WalletWindow;
   readonly session: Session;
   /** CAIP-10 ids of the approved accounts. Follows the user when they switch accounts. */
   readonly accounts: readonly string[];
@@ -71,6 +93,8 @@ const DISCONNECTED: Disconnected = {
   status: "disconnected",
   uri: null,
   wallet: null,
+  passkeyWallet: null,
+  walletWindow: "closed",
   session: null,
   accounts: [],
   error: null,
@@ -90,6 +114,8 @@ export class JabatStore {
   #pairing: Pairing | null = null;
   /** Identifies the latest attempt. Whatever an older one still does is ignored. */
   #attempt = 0;
+  /** How many requests the passkey wallet has not answered yet. */
+  #openRequests = 0;
 
   constructor(config: JabatConfig) {
     this.config = config;
@@ -126,11 +152,16 @@ export class JabatStore {
     };
   }
 
-  /** Connects to the given extension wallet, or pairs by QR code when there is none. */
-  readonly connect = async (wallet: ExtensionWallet | null = null): Promise<void> => {
+  /**
+   * Connects to the given extension wallet or to the passkey wallet, or pairs by QR code when there
+   * is none.
+   */
+  readonly connect = async (target: ExtensionWallet | "passkey" | null = null): Promise<void> => {
     this.disconnect();
     const attempt = this.#attempt;
-    this.#update({ ...DISCONNECTED, status: "connecting", wallet, error: null });
+    const wallet = target === "passkey" ? null : target;
+    const passkeyWallet = (target === "passkey" && this.config.passkeyWallet) || null;
+    this.#update({ ...DISCONNECTED, status: "connecting", wallet, passkeyWallet, error: null });
     try {
       if (wallet) {
         const session = await connectExtension(wallet, this.config);
@@ -140,7 +171,7 @@ export class JabatStore {
         });
       } else {
         const session = await this.#pair(attempt);
-        if (session) this.#adoptRelaySession(session, attempt);
+        if (session) this.#adoptRelaySession(session, attempt, passkeyWallet);
       }
     } catch (error) {
       if (attempt !== this.#attempt) return;
@@ -164,6 +195,17 @@ export class JabatStore {
     if (this.#state.status !== "connected") this.disconnect();
   };
 
+  /**
+   * Opens the passkey wallet: for the pairing in progress, for the page that the user asked for, or
+   * else for a request. Call it from a click.
+   */
+  readonly openPasskeyWallet = (page?: PasskeyWalletPage): void => {
+    const { passkeyWallet, uri } = this.#state;
+    if (!passkeyWallet || (this.#state.status === "connecting" && !uri)) return;
+    const isOpen = openWalletWindow(passkeyWallet, page ?? uri ?? "request");
+    if (!page) this.#updateWindow(isOpen ? "opened" : "blocked");
+  };
+
   async #pair(attempt: number): Promise<AppSession | null> {
     const pairing = await createPairing(this.config);
     if (attempt !== this.#attempt) {
@@ -171,18 +213,27 @@ export class JabatStore {
       return null;
     }
     this.#pairing = pairing;
-    this.#update({ ...DISCONNECTED, status: "connecting", uri: pairing.uri, error: null });
+    const { passkeyWallet } = this.#state;
+    this.#update({
+      ...DISCONNECTED,
+      status: "connecting",
+      uri: pairing.uri,
+      passkeyWallet,
+      error: null,
+    });
+    if (canOpenWindow()) this.openPasskeyWallet();
     return pairing.approval;
   }
 
   /** Returns to the remembered connection, if there is one and nothing else is going on. */
   #restore(): void {
     const saved = this.#state.status === "disconnected" ? this.#memory.read() : null;
-    if (saved?.kind === "relay") {
+    if (saved?.kind === "relay" || saved?.kind === "passkey") {
       try {
         const { connectTransport } = this.config;
         const session = resumeAppSession(saved.session, connectTransport && { connectTransport });
-        this.#adoptRelaySession(session, ++this.#attempt);
+        const passkeyWallet = (saved.kind === "passkey" && this.config.passkeyWallet) || null;
+        this.#adoptRelaySession(session, ++this.#attempt, passkeyWallet);
       } catch {
         // It has expired, or something else wrote to the storage.
         this.#memory.clear();
@@ -210,8 +261,34 @@ export class JabatStore {
     this.#restore();
   }
 
-  #adoptRelaySession(session: AppSession, attempt: number): void {
-    this.#adopt(session, null, attempt, { kind: "relay", session: session.save() });
+  #adoptRelaySession(
+    session: AppSession,
+    attempt: number,
+    passkeyWallet: PasskeyWallet | null,
+  ): void {
+    const saved = session.save();
+    if (passkeyWallet) {
+      const connected = new WindowSession(session, () => this.#summonWallet());
+      this.#adopt(connected, null, attempt, { kind: "passkey", session: saved }, passkeyWallet);
+    } else {
+      this.#adopt(session, null, attempt, { kind: "relay", session: saved });
+    }
+  }
+
+  /** Opens the passkey wallet for a request. Returns a function that says the request is over. */
+  #summonWallet(): () => void {
+    this.#openRequests++;
+    if (canOpenWindow()) this.openPasskeyWallet();
+    else this.#updateWindow("blocked");
+    return () => {
+      this.#openRequests--;
+      if (this.#openRequests === 0) this.#updateWindow("closed");
+    };
+  }
+
+  #updateWindow(walletWindow: WalletWindow): void {
+    if (this.#state.status === "disconnected") return;
+    this.#update({ ...this.#state, walletWindow });
   }
 
   #adopt(
@@ -219,6 +296,7 @@ export class JabatStore {
     wallet: ExtensionWallet | null,
     attempt: number,
     saved: SavedConnection,
+    passkeyWallet: PasskeyWallet | null = null,
   ): void {
     if (attempt !== this.#attempt) {
       void session.disconnect();
@@ -226,7 +304,17 @@ export class JabatStore {
     }
     this.#pairing = null;
     const update = (accounts: readonly string[]): void => {
-      this.#update({ status: "connected", uri: null, wallet, session, accounts, error: null });
+      const walletWindow = this.#openRequests > 0 ? this.#state.walletWindow : "closed";
+      this.#update({
+        status: "connected",
+        uri: null,
+        wallet,
+        passkeyWallet,
+        walletWindow,
+        session,
+        accounts,
+        error: null,
+      });
     };
     session.onAccountsChange(update);
     session.onDisconnect(() => {

@@ -127,3 +127,115 @@ footer {
   background: #000;
   object-fit: cover;
 }
+
+h3 {
+  margin: 12px 0 0;
+  font-size: 16px;
+}
+
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid light-dark(#b9bec9, #555c6b);
+  border-radius: 12px;
+  background: light-dark(#fff, #1c1f26);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+/* The fingerprint wallet */
+
+.badge {
+  padding: 4px 10px;
+  border: 1px solid light-dark(#b9bec9, #555c6b);
+  border-radius: 99px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.actions {
+  display: grid;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+.hint,
+.passkeys small {
+  color: light-dark(#5d6473, #a4aab8);
+  font-size: 14px;
+}
+
+.warning {
+  padding: 12px 14px;
+  border: 1px solid light-dark(#e3b341, #8a6a1c);
+  border-radius: 12px;
+  background: light-dark(#fff6e0, #33290f);
+}
+
+.address {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.rows,
+.passkeys {
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  border: 1px solid light-dark(#dfe2e8, #343944);
+  border-radius: 16px;
+  list-style: none;
+}
+
+.rows > *,
+.passkeys li {
+  padding: 12px 16px;
+}
+
+.rows > .jabat-row {
+  border-radius: 0;
+}
+
+.passkeys li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.passkeys small {
+  display: block;
+}
+
+.phrase {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  counter-reset: word;
+  list-style: none;
+}
+
+.phrase li {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: light-dark(#e9ebf0, #1c1f26);
+  font-family: ui-monospace, monospace;
+  font-size: 15px;
+  counter-increment: word;
+}
+
+.phrase li::before {
+  display: inline-block;
+  width: 26px;
+  color: light-dark(#5d6473, #a4aab8);
+  content: counter(word);
+}
+
+.rows > * + *,
+.passkeys li + li {
+  border-top: 1px solid light-dark(#dfe2e8, #343944);
+}

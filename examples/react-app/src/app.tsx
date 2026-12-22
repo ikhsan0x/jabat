@@ -12,7 +12,9 @@ const config: JabatConfig = {
     url: window.location.origin,
     icon: `${window.location.origin}/app.svg`,
   },
-  chains: ["eip155:1", "eip155:10"],
+  // The last one is Sepolia, a test network. The fingerprint wallet uses only that.
+  chains: ["eip155:1", "eip155:10", "eip155:11155111"],
+  passkeyWallet: { name: "Fingerprint wallet", url: "/passkey.html" },
 };
 
 /** No installed app opens `jabat:` links yet, so this hands them to the demo wallet. */
@@ -60,6 +62,11 @@ function Instructions(): ReactElement {
         message moves no money.
       </p>
       <dl>
+        <dt>With your fingerprint</dt>
+        <dd>
+          Choose <b>Connect wallet</b> and <b>Fingerprint or face</b>. You get a wallet for a test
+          network, without installing anything.
+        </dd>
         <dt>With a phone and a computer</dt>
         <dd>
           Open <a href="/wallet.html">{walletAddress}</a> on your phone. That is the demo wallet.

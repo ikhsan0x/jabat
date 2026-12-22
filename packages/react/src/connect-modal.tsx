@@ -1,7 +1,7 @@
 import { type ExtensionWallet, JabatError } from "@jabat/core";
-import { type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactElement, useEffect, useRef, useState } from "react";
 import { Dialog } from "./dialog.tsx";
-import { CopyButton, QrTile, Tile } from "./parts.tsx";
+import { CopyButton, FingerprintTile, Pane, QrTile, Row, Tile } from "./parts.tsx";
 import { useJabat, useJabatStore } from "./provider.tsx";
 import { QrCode } from "./qr-code.tsx";
 import { installAdvice, type SuggestedWallet } from "./wallets/suggested-wallet.ts";
@@ -27,14 +27,17 @@ export function ConnectModal({ open, onClose }: ConnectModalProps): ReactElement
 /** What the detail pane is about. */
 type Selection =
   | { readonly kind: "pairing" }
+  | { readonly kind: "passkey" }
   | { readonly kind: "installed"; readonly wallet: ExtensionWallet }
   | { readonly kind: "suggested"; readonly wallet: SuggestedWallet };
 
 const PAIRING: Selection = { kind: "pairing" };
+const PASSKEY: Selection = { kind: "passkey" };
 
 function ConnectDialog({ onClose }: { readonly onClose: () => void }): ReactElement {
   const { usesEthereum } = useJabatStore();
-  const { uri, wallet: connecting, wallets, error, connect, cancel } = useJabat();
+  const { uri, wallet: connecting, passkeyWallet, wallets, error } = useJabat();
+  const { connect, cancel, openPasskeyWallet } = useJabat();
   const suggestions = useSuggestedWallets(usesEthereum, wallets);
   const [selection, setSelection] = useState<Selection>(PAIRING);
   /** Narrow screens show either the list or the detail pane. Wide ones always show both. */
@@ -54,7 +57,8 @@ function ConnectDialog({ onClose }: { readonly onClose: () => void }): ReactElem
 
   const showPairing = (): void => {
     setSelection(PAIRING);
-    if (!uri) void connect();
+    // The code of the passkey wallet is its own, and not for anyone else to scan.
+    if (!uri || passkeyWallet) void connect();
   };
 
   const choose = (next: Selection): void => {
@@ -65,6 +69,10 @@ function ConnectDialog({ onClose }: { readonly onClose: () => void }): ReactElem
     }
     setSelection(next);
     if (next.kind === "installed") void connect(next.wallet);
+    else if (next.kind === "passkey") {
+      if (passkeyWallet && uri) openPasskeyWallet();
+      else void connect("passkey");
+    }
     // Reading about another wallet means giving up on the one that is asking.
     else if (connecting) cancel();
   };
@@ -104,13 +112,15 @@ function ConnectDialog({ onClose }: { readonly onClose: () => void }): ReactElem
             <button
               type="button"
               className="jabat-button"
-              onClick={() => void connect(selection.kind === "installed" ? selection.wallet : null)}
+              onClick={() => void connect(targetOf(selection))}
             >
               Try again
             </button>
           </Pane>
         ) : selection.kind === "installed" ? (
           <ApprovalPane wallet={selection.wallet} />
+        ) : selection.kind === "passkey" ? (
+          <PasskeyPane />
         ) : (
           <PairingPane uri={uri} />
         )}
@@ -132,7 +142,7 @@ function WalletList({
   selection,
   onChoose,
 }: WalletListProps): ReactElement {
-  const { usesEthereum, usesSolana } = useJabatStore();
+  const { usesEthereum, usesSolana, config } = useJabatStore();
   const [query, setQuery] = useState("");
   const matches = ({ name }: { readonly name: string }): boolean =>
     name.toLowerCase().includes(query.trim().toLowerCase());
@@ -154,7 +164,16 @@ function WalletList({
         />
       )}
       <div className="jabat-scroll">
-        <WalletRow
+        {config.passkeyWallet && (
+          <Row
+            tile={<FingerprintTile />}
+            name="Fingerprint or face"
+            note="Open or create a wallet"
+            isSelected={selection.kind === "passkey"}
+            onClick={() => onChoose(PASSKEY)}
+          />
+        )}
+        <Row
           tile={<QrTile />}
           name="Phone wallet"
           note="QR code or link"
@@ -163,7 +182,7 @@ function WalletList({
         />
         <WalletGroup title="Installed" wallets={shownInstalled}>
           {(wallet) => (
-            <WalletRow
+            <Row
               key={wallet.id}
               tile={<Tile {...wallet} />}
               name={wallet.name}
@@ -176,7 +195,7 @@ function WalletList({
         </WalletGroup>
         <WalletGroup title="More wallets" wallets={shownSuggestions}>
           {(wallet) => (
-            <WalletRow
+            <Row
               key={wallet.chromeId}
               tile={<Tile {...wallet} />}
               name={wallet.name}
@@ -212,56 +231,6 @@ function WalletGroup<T>({ title, wallets, children }: WalletGroupProps<T>): Reac
   );
 }
 
-interface WalletRowProps {
-  readonly tile: ReactElement;
-  readonly name: string;
-  readonly note?: string;
-  readonly action?: string;
-  readonly isSelected: boolean;
-  readonly onClick: () => void;
-}
-
-function WalletRow({
-  tile,
-  name,
-  note,
-  action,
-  isSelected,
-  onClick,
-}: WalletRowProps): ReactElement {
-  return (
-    <button type="button" className="jabat-row" aria-pressed={isSelected} onClick={onClick}>
-      {tile}
-      <span className="jabat-name">
-        {name}
-        {note && <small>{note}</small>}
-      </span>
-      {action && <span className="jabat-action">{action}</span>}
-    </button>
-  );
-}
-
-interface PaneProps {
-  readonly title: string;
-  readonly text: string;
-  readonly picture: ReactElement;
-  readonly isAlert?: boolean;
-  readonly children?: ReactNode;
-}
-
-function Pane({ title, text, picture, isAlert, children }: PaneProps): ReactElement {
-  return (
-    <div className="jabat-pane" role={isAlert ? "alert" : undefined}>
-      {picture}
-      <div className="jabat-text">
-        <h3>{title}</h3>
-        <p>{text}</p>
-      </div>
-      {children && <div className="jabat-buttons">{children}</div>}
-    </div>
-  );
-}
-
 function PairingPane({ uri }: { readonly uri: string | null }): ReactElement {
   return (
     <div className="jabat-pane jabat-pairing">
@@ -281,6 +250,32 @@ function PairingPane({ uri }: { readonly uri: string | null }): ReactElement {
         <CopyButton value={uri} label="Copy link" />
       </div>
     </div>
+  );
+}
+
+function PasskeyPane(): ReactElement {
+  const { uri, walletWindow, openPasskeyWallet } = useJabat();
+  const { config } = useJabatStore();
+  const isOpen = walletWindow === "opened";
+  return (
+    <Pane
+      title={isOpen ? "Continue in the other window" : "Use your fingerprint"}
+      text={
+        isOpen
+          ? `${config.passkeyWallet?.name} has opened. This page follows when you are done.`
+          : "Your fingerprint, face or screen lock opens your wallet. If you have none, it creates one."
+      }
+      picture={<FingerprintTile />}
+    >
+      <button
+        type="button"
+        className={isOpen ? "jabat-button jabat-secondary" : "jabat-button"}
+        disabled={!uri}
+        onClick={() => openPasskeyWallet()}
+      >
+        {isOpen ? "Open it again" : "Continue"}
+      </button>
+    </Pane>
   );
 }
 
@@ -321,11 +316,18 @@ function InstallPane({ wallet }: { readonly wallet: SuggestedWallet }): ReactEle
 }
 
 function SelectionTile({ selection }: { readonly selection: Selection }): ReactElement {
-  return selection.kind === "pairing" ? <QrTile /> : <Tile {...selection.wallet} />;
+  if (selection.kind === "pairing") return <QrTile />;
+  return selection.kind === "passkey" ? <FingerprintTile /> : <Tile {...selection.wallet} />;
+}
+
+function targetOf(selection: Selection): ExtensionWallet | "passkey" | null {
+  if (selection.kind === "passkey") return "passkey";
+  return selection.kind === "installed" ? selection.wallet : null;
 }
 
 function describeError(error: Error, selection: Selection): string {
-  const wallet = selection.kind === "pairing" ? "The wallet" : selection.wallet.name;
+  const isExtension = selection.kind === "installed" || selection.kind === "suggested";
+  const wallet = isExtension ? selection.wallet.name : "The wallet";
   if (error instanceof JabatError) {
     switch (error.code) {
       case "rejected":
@@ -338,7 +340,7 @@ function describeError(error: Error, selection: Selection): string {
         return "The connection was lost before the wallet answered.";
     }
   }
-  return selection.kind === "pairing"
-    ? "Something went wrong while connecting."
-    : `${wallet} could not connect. Check whether it is unlocked.`;
+  return isExtension
+    ? `${wallet} could not connect. Check whether it is unlocked.`
+    : "Something went wrong while connecting.";
 }

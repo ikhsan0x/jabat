@@ -3,12 +3,30 @@
 - `index.html` is an app that connects a wallet with `@jabat/react` and asks it to sign a message.
 - `wallet.html` is a stand-in for a wallet, built with `@jabat/core`. It holds no keys, and its signatures
   are fake.
+- `passkey.html` is a wallet that opens with a fingerprint, built with `@jabat/passkey`. Its keys and
+  signatures are real, but it connects only to Sepolia, a test network.
 
-`pnpm demo`, from the root of the repository, starts both together with a local relay.
+`pnpm demo`, from the root of the repository, starts all of them together with a local relay.
 
 A hosted copy runs at [jabat.kevincode.space](https://jabat.kevincode.space), with the relay at
 `wss://jabat-relay.kevincode.space`. Both are for trying Jabat, and can change or go away at any time. Run
 your own relay for anything else.
+
+## Google Drive
+
+Without a client id, the fingerprint wallet keeps its backup in a stand-in, which is only in the same browser.
+To use Google Drive, [create a client id](../../packages/passkey/README.md#set-up-google-drive), and start the demo or the
+build with it. It is public anyway, so it is no secret:
+
+```bash
+VITE_GOOGLE_CLIENT_ID=1234.apps.googleusercontent.com pnpm demo
+```
+
+The redirect URI is the address of the wallet: `http://localhost:5173/passkey.html` for the demo, and
+`https://your.domain/passkey` when hosted.
+
+The hosted copy has the wallet and the app on one domain, which is fine for a demo only. A real wallet needs a
+domain of its own.
 
 ## Host it yourself
 

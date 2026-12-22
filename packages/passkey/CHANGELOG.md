@@ -1,0 +1,7 @@
+# @jabat/passkey
+
+## 0.1.0
+
+### Minor Changes
+
+- First release. Experimental: nobody has audited it yet.

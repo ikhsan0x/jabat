@@ -272,6 +272,121 @@ describe("extension wallets", () => {
   });
 });
 
+describe("the passkey wallet", () => {
+  const url = "https://wallet.example/open";
+  const popup = { focus: vi.fn() };
+  const open = vi.fn((_url: URL, _name: string, _features: string): object | null => popup);
+  /** What the wallet found after the # when its window opened last. */
+  const opened = () => String(open.mock.lastCall?.[0]).split("#")[1] ?? "";
+
+  beforeEach(() => {
+    open.mockClear();
+    open.mockImplementation(() => popup);
+    vi.stubGlobal("open", open);
+    config = { ...config, passkeyWallet: { name: "Finger", url } };
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function choose(): Promise<void> {
+    await openModal();
+    fireEvent.click(screen.getByRole("button", { name: /Fingerprint or face/ }));
+  }
+
+  async function connect(onRequest: () => unknown = () => "signed"): Promise<void> {
+    await choose();
+    await waitFor(() => expect(open).toHaveBeenCalled());
+    const proposal = await scan(opened());
+    await act(() => proposal.approve({ accounts: [account], onRequest }));
+    await waitFor(() => expect(latest.status).toBe("connected"));
+  }
+
+  it("is offered only if the app has one", async () => {
+    config = { ...config, passkeyWallet: undefined as never };
+    render(<App />);
+    await openModal();
+    expect(screen.queryByRole("button", { name: /Fingerprint or face/ })).toBeNull();
+  });
+
+  it("opens with a link that the QR code did not show", async () => {
+    render(<App />);
+    const scannable = await openModal();
+    fireEvent.click(screen.getByRole("button", { name: /Fingerprint or face/ }));
+    await screen.findByText("Continue in the other window");
+    expect(String(open.mock.lastCall?.[0]).startsWith(`${url}#jabat:`)).toBe(true);
+    expect(opened()).toBe(latest.uri);
+    expect(opened()).not.toBe(scannable);
+    fireEvent.click(screen.getByRole("button", { name: "Open it again" }));
+    expect(open).toHaveBeenCalledTimes(2);
+    // Going back to the QR code must not show the link of the other wallet.
+    fireEvent.click(screen.getByRole("button", { name: /Phone wallet/ }));
+    await screen.findByRole("img", { name: /QR code/ });
+    expect(latest.uri).not.toBe(opened());
+    expect(latest.passkeyWallet).toBeNull();
+  });
+
+  it("asks for a click when the browser blocks the window", async () => {
+    open.mockReturnValue(null);
+    render(<App />);
+    await choose();
+    await waitFor(() => expect(latest.walletWindow).toBe("blocked"));
+    open.mockReturnValue(popup);
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(latest.walletWindow).toBe("opened");
+  });
+
+  it("opens for every request, and only while one is open", async () => {
+    let answer = (_: string) => {};
+    render(<App />);
+    await connect(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    expect(latest.walletWindow).toBe("closed");
+    const signature = latest.session?.request({ chainId: "eip155:1", method: "personal_sign" });
+    await waitFor(() => expect(latest.walletWindow).toBe("opened"));
+    expect(opened()).toBe("request");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    answer("signed");
+    await expect(signature).resolves.toBe("signed");
+    await waitFor(() => expect(latest.walletWindow).toBe("closed"));
+  });
+
+  it("explains a request whose window was blocked", async () => {
+    render(<App />);
+    await connect(() => new Promise(() => {}));
+    open.mockReturnValue(null);
+    void latest.session?.request({ chainId: "eip155:1", method: "personal_sign" }).catch(() => {});
+    const button = await screen.findByRole("button", { name: "Open wallet" });
+    open.mockReturnValue(popup);
+    fireEvent.click(button);
+    expect(opened()).toBe("request");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("can be managed from the account, also after a reload", async () => {
+    const first = render(<App />);
+    await connect();
+    first.unmount();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: `Connected account ${address}` }));
+    for (const [name, page] of [
+      [/^Backup/, "backup"],
+      [/^Recovery phrase/, "phrase"],
+      [/^Passkeys/, "passkeys"],
+    ] as const) {
+      fireEvent.click(screen.getByRole("button", { name }));
+      expect(opened()).toBe(page);
+    }
+    // Looking after the wallet is not a request.
+    expect(latest.walletWindow).toBe("closed");
+    await expect(
+      latest.session?.request({ chainId: "eip155:1", method: "personal_sign" }),
+    ).resolves.toBe("signed");
+  });
+});
+
 describe("Solana extensions", () => {
   const solana = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
   const solanaAddress = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";

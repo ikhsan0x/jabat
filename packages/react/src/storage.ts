@@ -7,6 +7,8 @@ export type SessionStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">
 export type SavedConnection =
   /** A session from `AppSession.save`. */
   | { readonly kind: "relay"; readonly session: string }
+  /** The same, with the passkey wallet. */
+  | { readonly kind: "passkey"; readonly session: string }
   /** An extension, which remembers the permission itself. */
   | { readonly kind: "extension"; readonly key: string };
 
@@ -25,7 +27,9 @@ export class ConnectionMemory {
       const value = parseJsonObject(this.#storage?.getItem(KEY) ?? "");
       if (!isRecord(value)) return null;
       const { kind, session, key } = value;
-      if (kind === "relay" && typeof session === "string") return { kind, session };
+      if ((kind === "relay" || kind === "passkey") && typeof session === "string") {
+        return { kind, session };
+      }
       if (kind === "extension" && typeof key === "string") return { kind, key };
     } catch {
       // Reading can throw when the browser blocks storage.

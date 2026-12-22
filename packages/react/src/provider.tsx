@@ -23,7 +23,8 @@ export function JabatProvider({ config, children }: JabatProviderProps): ReactEl
   return <JabatContext.Provider value={store}>{children}</JabatContext.Provider>;
 }
 
-export type UseJabatResult = JabatState & Pick<JabatStore, "connect" | "cancel" | "disconnect">;
+export type UseJabatResult = JabatState &
+  Pick<JabatStore, "connect" | "cancel" | "disconnect" | "openPasskeyWallet">;
 
 /** @internal */
 export function useJabatStore(): JabatStore {
@@ -36,6 +37,6 @@ export function useJabatStore(): JabatStore {
 export function useJabat(): UseJabatResult {
   const store = useJabatStore();
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, () => INITIAL_STATE);
-  const { connect, cancel, disconnect } = store;
-  return { ...state, connect, cancel, disconnect };
+  const { connect, cancel, disconnect, openPasskeyWallet } = store;
+  return { ...state, connect, cancel, disconnect, openPasskeyWallet };
 }

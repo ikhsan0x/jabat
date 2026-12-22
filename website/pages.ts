@@ -18,7 +18,10 @@ export const sections: readonly { readonly title: string; readonly pages: readon
   },
   {
     title: "Wallets",
-    pages: [{ source: "docs/WALLETS.md", slug: "wallets", title: "Add Jabat to a wallet" }],
+    pages: [
+      { source: "docs/WALLETS.md", slug: "wallets", title: "Add Jabat to a wallet" },
+      { source: "packages/passkey/README.md", slug: "passkey", title: "Fingerprint wallets" },
+    ],
   },
   {
     title: "Reference",

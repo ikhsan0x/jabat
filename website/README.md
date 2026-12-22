@@ -21,3 +21,5 @@ Workers. It needs two secrets in the settings of the repository, and only builds
 | ----------------------- | ------------------------------------------------------------------------------------- |
 | `CLOUDFLARE_ACCOUNT_ID` | The id of the account                                                                 |
 | `CLOUDFLARE_API_TOKEN`  | A token from the template "Edit Cloudflare Workers", limited to that account and zone |
+
+To let the fingerprint wallet use Google Drive, set the variable `GOOGLE_CLIENT_ID` there as well.

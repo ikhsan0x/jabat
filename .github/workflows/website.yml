@@ -9,6 +9,7 @@ on:
       - "**/*.md"
       - "examples/react-app/**"
       - "packages/core/**"
+      - "packages/passkey/**"
       - "packages/react/**"
       - "website/**"
       - "pnpm-lock.yaml"
@@ -32,6 +33,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm website
+        env:
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
       - name: Deploy
         working-directory: website
         # Only this step can see the token.

@@ -256,6 +256,29 @@ describe("session", () => {
 });
 
 describe("lost connections", () => {
+  it("do not lose an answer of a wallet that waits before it goes away", async () => {
+    let answer = (_: string) => {};
+    const { app, wallet, phone } = await connect(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    await wallet.idle();
+    const signature = app.request(request);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    phone.drop();
+    const isIdle = vi.fn();
+    const idle = wallet.idle().then(isIdle);
+    answer("signed");
+    await Promise.resolve();
+    expect(isIdle).not.toHaveBeenCalled();
+    wallet.reconnect();
+    await idle;
+    wallet.close();
+    await expect(signature).resolves.toBe("signed");
+  });
+
   it("do not end the session, and lose nothing on the way", async () => {
     const { app, wallet, browser, phone } = await connect(({ method }) => method);
     const onDisconnect = vi.fn();

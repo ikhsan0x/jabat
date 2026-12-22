@@ -1,5 +1,5 @@
 /*
-  Content-Security-Policy: default-src 'self'; connect-src wss://jabat-relay.kevincode.space; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; connect-src wss://jabat-relay.kevincode.space https://www.googleapis.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   Permissions-Policy: camera=(self), microphone=(), geolocation=()
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
@@ -9,6 +9,9 @@
   Cache-Control: public, max-age=0, must-revalidate, no-transform
 
 /wallet
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+
+/passkey
   Cache-Control: public, max-age=0, must-revalidate, no-transform
 
 /assets/*
