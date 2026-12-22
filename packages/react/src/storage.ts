@@ -8,7 +8,7 @@ export type SavedConnection =
   /** A session from `AppSession.save`. */
   | { readonly kind: "relay"; readonly session: string }
   /** An extension, which remembers the permission itself. */
-  | { readonly kind: "extension"; readonly rdns: string };
+  | { readonly kind: "extension"; readonly key: string };
 
 const KEY = "jabat.connection";
 
@@ -24,9 +24,9 @@ export class ConnectionMemory {
     try {
       const value = parseJsonObject(this.#storage?.getItem(KEY) ?? "");
       if (!isRecord(value)) return null;
-      const { kind, session, rdns } = value;
+      const { kind, session, key } = value;
       if (kind === "relay" && typeof session === "string") return { kind, session };
-      if (kind === "extension" && typeof rdns === "string") return { kind, rdns };
+      if (kind === "extension" && typeof key === "string") return { kind, key };
     } catch {
       // Reading can throw when the browser blocks storage.
     }

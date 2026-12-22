@@ -2,13 +2,14 @@ import {
   type AppMetadata,
   type AppSession,
   type ConnectTransport,
-  connectInjected,
+  connectExtension,
   createPairing,
-  type InjectedWallet,
+  type ExtensionWallet,
+  extensionKey,
   type Pairing,
   resumeAppSession,
   type Session,
-  watchInjectedWallets,
+  watchExtensions,
 } from "@jabat/core";
 import { ConnectionMemory, type SavedConnection, type SessionStorage } from "./storage.ts";
 
@@ -43,7 +44,7 @@ interface Connecting {
   /** The pairing URI, once the relay is ready. Always `null` for an extension wallet. */
   readonly uri: string | null;
   /** The extension wallet that is asking the user, or `null` when pairing by QR code. */
-  readonly wallet: InjectedWallet | null;
+  readonly wallet: ExtensionWallet | null;
   readonly session: null;
   readonly accounts: readonly [];
   readonly error: null;
@@ -52,7 +53,7 @@ interface Connecting {
 interface Connected {
   readonly status: "connected";
   readonly uri: null;
-  readonly wallet: InjectedWallet | null;
+  readonly wallet: ExtensionWallet | null;
   readonly session: Session;
   /** CAIP-10 ids of the approved accounts. Follows the user when they switch accounts. */
   readonly accounts: readonly string[];
@@ -63,7 +64,7 @@ export type ConnectionState = Disconnected | Connecting | Connected;
 
 export type JabatState = ConnectionState & {
   /** Extension wallets found in this browser. */
-  readonly wallets: readonly InjectedWallet[];
+  readonly wallets: readonly ExtensionWallet[];
 };
 
 const DISCONNECTED: Disconnected = {
@@ -80,8 +81,9 @@ export const INITIAL_STATE: JabatState = { ...DISCONNECTED, wallets: [] };
 /** Holds the connection outside React, so that rendering can never start or repeat it. */
 export class JabatStore {
   readonly config: JabatConfig;
-  /** Extension wallets speak EIP-1193, so they only help with `eip155` chains. */
-  readonly supportsExtensions: boolean;
+  /** Whether the app uses this kind of chain. */
+  readonly usesEthereum: boolean;
+  readonly usesSolana: boolean;
   readonly #memory: ConnectionMemory;
   readonly #listeners = new Set<() => void>();
   #state: JabatState = INITIAL_STATE;
@@ -92,7 +94,8 @@ export class JabatStore {
   constructor(config: JabatConfig) {
     this.config = config;
     this.#memory = new ConnectionMemory(config.storage);
-    this.supportsExtensions = config.chains.some((chain) => chain.startsWith("eip155:"));
+    this.usesEthereum = config.chains.some((chain) => chain.startsWith("eip155:"));
+    this.usesSolana = config.chains.some((chain) => chain.startsWith("solana:"));
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -110,14 +113,12 @@ export class JabatStore {
   start(): () => void {
     this.#restore();
     const stopWatchingStorage = this.#memory.watch(() => this.#followOtherTab());
-    const stopWatchingWallets = this.supportsExtensions
-      ? watchInjectedWallets((wallets) => {
-          this.#state = { ...this.#state, wallets };
-          this.#notify();
-          // The extension to return to may only have announced itself now.
-          this.#restore();
-        })
-      : () => {};
+    const stopWatchingWallets = watchExtensions(this.config.chains, (wallets) => {
+      this.#state = { ...this.#state, wallets };
+      this.#notify();
+      // The extension to return to may only have announced itself now.
+      this.#restore();
+    });
     return () => {
       stopWatchingStorage();
       stopWatchingWallets();
@@ -126,14 +127,17 @@ export class JabatStore {
   }
 
   /** Connects to the given extension wallet, or pairs by QR code when there is none. */
-  readonly connect = async (wallet: InjectedWallet | null = null): Promise<void> => {
+  readonly connect = async (wallet: ExtensionWallet | null = null): Promise<void> => {
     this.disconnect();
     const attempt = this.#attempt;
     this.#update({ ...DISCONNECTED, status: "connecting", wallet, error: null });
     try {
       if (wallet) {
-        const session = await connectInjected(wallet, this.config);
-        this.#adopt(session, wallet, attempt, { kind: "extension", rdns: wallet.rdns });
+        const session = await connectExtension(wallet, this.config);
+        this.#adopt(session, wallet, attempt, {
+          kind: "extension",
+          key: extensionKey(wallet),
+        });
       } else {
         const session = await this.#pair(attempt);
         if (session) this.#adoptRelaySession(session, attempt);
@@ -184,15 +188,15 @@ export class JabatStore {
         this.#memory.clear();
       }
     } else if (saved?.kind === "extension") {
-      const wallet = this.#state.wallets.find(({ rdns }) => rdns === saved.rdns);
+      const wallet = this.#state.wallets.find((item) => extensionKey(item) === saved.key);
       if (wallet) void this.#restoreExtension(wallet, saved);
     }
   }
 
-  async #restoreExtension(wallet: InjectedWallet, saved: SavedConnection): Promise<void> {
+  async #restoreExtension(wallet: ExtensionWallet, saved: SavedConnection): Promise<void> {
     const attempt = ++this.#attempt;
     try {
-      const session = await connectInjected(wallet, { ...this.config, silent: true });
+      const session = await connectExtension(wallet, { ...this.config, silent: true });
       this.#adopt(session, wallet, attempt, saved);
     } catch {
       // The user withdrew the permission, or locked the wallet. They can connect again.
@@ -212,7 +216,7 @@ export class JabatStore {
 
   #adopt(
     session: Session,
-    wallet: InjectedWallet | null,
+    wallet: ExtensionWallet | null,
     attempt: number,
     saved: SavedConnection,
   ): void {

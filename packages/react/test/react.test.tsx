@@ -272,6 +272,51 @@ describe("extension wallets", () => {
   });
 });
 
+describe("Solana extensions", () => {
+  const solana = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
+  const solanaAddress = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
+
+  function installSolana(): () => void {
+    const connect = vi.fn(async () => ({
+      accounts: [{ address: solanaAddress, chains: ["solana:mainnet"] }],
+    }));
+    const wallet = {
+      name: "Both",
+      icon: "",
+      chains: ["solana:mainnet"],
+      accounts: [],
+      features: { "standard:connect": { connect } },
+    };
+    const onReady = (event: Event) => (event as CustomEvent).detail.register(wallet);
+    window.addEventListener("wallet-standard:app-ready", onReady);
+    return () => window.removeEventListener("wallet-standard:app-ready", onReady);
+  }
+
+  it("connect, and come back after a reload", async () => {
+    const uninstall = installSolana();
+    config = { ...config, chains: [solana] };
+    const first = render(<App />);
+    await openModal();
+    // There is only one kind of chain, so there is nothing to tell apart.
+    fireEvent.click(screen.getByRole("button", { name: "Both" }));
+    await waitFor(() => expect(latest.accounts).toEqual([`${solana}:${solanaAddress}`]));
+    first.unmount();
+    render(<App />);
+    await waitFor(() => expect(latest.status).toBe("connected"));
+    expect(latest.wallet?.name).toBe("Both");
+    uninstall();
+  });
+
+  it("say so when the app uses Ethereum too", async () => {
+    const uninstall = installSolana();
+    config = { ...config, chains: ["eip155:1", solana] };
+    render(<App />);
+    await openModal();
+    expect(screen.getByRole("button", { name: /Both\s*Solana/ })).toBeDefined();
+    uninstall();
+  });
+});
+
 describe("wallet suggestions", () => {
   const announce = (rdns: string) => {
     const detail = { info: { uuid: "x", name: "Mine", rdns }, provider: { request: vi.fn() } };

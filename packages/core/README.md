@@ -23,8 +23,26 @@ const signature = await session.request({
 });
 ```
 
-`watchInjectedWallets` and `connectInjected` open the same kind of session with a browser
-extension wallet.
+`watchExtensions` and `connectExtension` open the same kind of session with a browser extension, for Ethereum
+or Solana, depending on the chains you ask for:
+
+```ts
+import { connectExtension, watchExtensions } from "@jabat/core";
+
+const chains = ["eip155:1", "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"];
+watchExtensions(chains, ([wallet]) => {
+  if (wallet) void connectExtension(wallet, { chains });
+});
+```
+
+A Solana session answers these methods. Messages and signatures are base58, transactions base64, and
+`pubkey` is only needed if there are several accounts:
+
+| Method                          | `params`                                 | Result            |
+| ------------------------------- | ---------------------------------------- | ----------------- |
+| `solana_signMessage`            | `{ message, pubkey? }`                   | `{ signature }`   |
+| `solana_signTransaction`        | `{ transaction, pubkey? }`               | `{ transaction }` |
+| `solana_signAndSendTransaction` | `{ transaction, pubkey?, sendOptions? }` | `{ signature }`   |
 
 For viem, ethers and other Ethereum libraries, turn a session into an EIP-1193 provider:
 

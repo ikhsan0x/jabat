@@ -1,4 +1,4 @@
-import type { InjectedWallet } from "@jabat/core";
+import type { ExtensionWallet } from "@jabat/core";
 import { useEffect, useState } from "react";
 import { isInstalled, isPhone, type SuggestedWallet } from "./suggested-wallet.ts";
 
@@ -8,7 +8,7 @@ import { isInstalled, isPhone, type SuggestedWallet } from "./suggested-wallet.t
  */
 export function useSuggestedWallets(
   isEnabled: boolean,
-  installed: readonly InjectedWallet[],
+  installed: readonly ExtensionWallet[],
 ): readonly SuggestedWallet[] {
   const [catalog, setCatalog] = useState<readonly SuggestedWallet[]>([]);
 

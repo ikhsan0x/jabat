@@ -24,6 +24,7 @@ export class JabatError extends Error {
 export const RpcErrorCode = {
   UserRejected: 4001,
   Unauthorized: 4100,
+  InvalidParams: -32602,
   Internal: -32603,
 } as const;
 
@@ -36,4 +37,14 @@ export class RpcError extends Error {
     super(message);
     this.code = code;
   }
+}
+
+/** Extensions reject with plain objects as often as with real errors. */
+export function toRpcError(error: unknown): RpcError {
+  if (error instanceof RpcError) return error;
+  const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
+  return new RpcError(
+    typeof code === "number" ? code : RpcErrorCode.Internal,
+    typeof message === "string" ? message : "Unknown wallet error",
+  );
 }

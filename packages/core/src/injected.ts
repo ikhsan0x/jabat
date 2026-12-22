@@ -1,4 +1,5 @@
-import { JabatError, RpcError, RpcErrorCode } from "./errors.ts";
+import { JabatError, RpcError, RpcErrorCode, toRpcError } from "./errors.ts";
+import { PendingCalls } from "./pending-calls.ts";
 import { isRecord } from "./protocol.ts";
 import {
   DEFAULT_REQUEST_TIMEOUT_MS,
@@ -117,7 +118,7 @@ class InjectedSession implements Session {
   readonly #chains: readonly string[];
   readonly #accountHandlers = new Set<(accounts: readonly string[]) => void>();
   readonly #disconnectHandlers = new Set<() => void>();
-  readonly #pending = new Set<(error: Error) => void>();
+  readonly #calls = new PendingCalls();
   #queue: Promise<unknown> = Promise.resolve();
   #ended = false;
 
@@ -175,32 +176,13 @@ class InjectedSession implements Session {
     return this.#call({ method, ...(params !== undefined && { params }) }, timeoutMs);
   }
 
-  #call(args: { method: string; params?: unknown }, timeoutMs: number): Promise<unknown> {
-    return new Promise((resolve, reject) => {
-      if (this.#ended) {
-        reject(new JabatError("disconnected", "The session ended"));
-        return;
-      }
-      const finish = (): void => {
-        clearTimeout(timer);
-        this.#pending.delete(fail);
-      };
-      const fail = (error: Error): void => {
-        finish();
-        reject(error);
-      };
-      const timer = setTimeout(() => {
-        fail(new JabatError("timeout", "The wallet did not answer in time"));
-      }, timeoutMs);
-      this.#pending.add(fail);
-      this.#provider.request(args).then(
-        (result) => {
-          finish();
-          resolve(result);
-        },
-        (error: unknown) => fail(toRpcError(error)),
-      );
-    });
+  async #call(args: { method: string; params?: unknown }, timeoutMs: number): Promise<unknown> {
+    if (this.#ended) throw new JabatError("disconnected", "The session ended");
+    try {
+      return await this.#calls.run(() => this.#provider.request(args), timeoutMs);
+    } catch (error) {
+      throw error instanceof JabatError ? error : toRpcError(error);
+    }
   }
 
   readonly #handleAccountsChanged = (value: unknown): void => {
@@ -222,9 +204,7 @@ class InjectedSession implements Session {
     if (this.#ended) return;
     this.#ended = true;
     this.#provider.removeListener?.("accountsChanged", this.#handleAccountsChanged);
-    for (const fail of [...this.#pending]) {
-      fail(new JabatError("disconnected", "The session ended"));
-    }
+    this.#calls.abandon(new JabatError("disconnected", "The session ended"));
     for (const handler of this.#disconnectHandlers) handler();
     this.#disconnectHandlers.clear();
     this.#accountHandlers.clear();
@@ -235,14 +215,5 @@ function parseAddresses(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value.filter(
     (item): item is string => typeof item === "string" && /^0x[0-9a-fA-F]{40}$/.test(item),
-  );
-}
-
-/** Extensions reject with plain objects as often as with real errors. */
-function toRpcError(error: unknown): RpcError {
-  const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
-  return new RpcError(
-    typeof code === "number" ? code : RpcErrorCode.Internal,
-    typeof message === "string" ? message : "Unknown wallet error",
   );
 }

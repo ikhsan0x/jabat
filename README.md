@@ -12,9 +12,10 @@ other directly, and whoever carries the messages cannot read them.
 ## What it does
 
 - **QR code and deep link pairing** between an app and any wallet that supports Jabat.
-- **Browser extension wallets** through [EIP-6963](https://eips.ethereum.org/EIPS/eip-6963),
-  behind the same `Session` interface. The connect window lists every one that is installed, and
-  suggests well-known ones that are not.
+- **Browser extension wallets** for Ethereum, through [EIP-6963](https://eips.ethereum.org/EIPS/eip-6963), and
+  for Solana, through the [Wallet Standard](https://github.com/wallet-standard/wallet-standard), behind the
+  same `Session` interface. The connect window lists every one that is installed, and suggests well-known
+  Ethereum ones that are not.
 - **End-to-end encryption.** Relays forward messages that they cannot read.
 - **Sessions that last.** Users stay connected for up to seven days, through lost connections, reloads and
   restarts. App and wallet can be on the same phone.

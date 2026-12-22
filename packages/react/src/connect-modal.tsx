@@ -1,4 +1,4 @@
-import { type InjectedWallet, JabatError } from "@jabat/core";
+import { type ExtensionWallet, JabatError } from "@jabat/core";
 import { type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
 import { Dialog } from "./dialog.tsx";
 import { CopyButton, QrTile, Tile } from "./parts.tsx";
@@ -27,15 +27,15 @@ export function ConnectModal({ open, onClose }: ConnectModalProps): ReactElement
 /** What the detail pane is about. */
 type Selection =
   | { readonly kind: "pairing" }
-  | { readonly kind: "installed"; readonly wallet: InjectedWallet }
+  | { readonly kind: "installed"; readonly wallet: ExtensionWallet }
   | { readonly kind: "suggested"; readonly wallet: SuggestedWallet };
 
 const PAIRING: Selection = { kind: "pairing" };
 
 function ConnectDialog({ onClose }: { readonly onClose: () => void }): ReactElement {
-  const { supportsExtensions } = useJabatStore();
+  const { usesEthereum } = useJabatStore();
   const { uri, wallet: connecting, wallets, error, connect, cancel } = useJabat();
-  const suggestions = useSuggestedWallets(supportsExtensions, wallets);
+  const suggestions = useSuggestedWallets(usesEthereum, wallets);
   const [selection, setSelection] = useState<Selection>(PAIRING);
   /** Narrow screens show either the list or the detail pane. Wide ones always show both. */
   const [isDetailOpen, setIsDetailOpen] = useState(false);
@@ -120,7 +120,7 @@ function ConnectDialog({ onClose }: { readonly onClose: () => void }): ReactElem
 }
 
 interface WalletListProps {
-  readonly installed: readonly InjectedWallet[];
+  readonly installed: readonly ExtensionWallet[];
   readonly suggestions: readonly SuggestedWallet[];
   readonly selection: Selection;
   readonly onChoose: (selection: Selection) => void;
@@ -132,6 +132,7 @@ function WalletList({
   selection,
   onChoose,
 }: WalletListProps): ReactElement {
+  const { usesEthereum, usesSolana } = useJabatStore();
   const [query, setQuery] = useState("");
   const matches = ({ name }: { readonly name: string }): boolean =>
     name.toLowerCase().includes(query.trim().toLowerCase());
@@ -166,6 +167,8 @@ function WalletList({
               key={wallet.id}
               tile={<Tile {...wallet} />}
               name={wallet.name}
+              // Some extensions are there twice, once for each kind of chain.
+              {...(usesEthereum && usesSolana && !("provider" in wallet) && { note: "Solana" })}
               isSelected={selection.kind === "installed" && selection.wallet.id === wallet.id}
               onClick={() => onChoose({ kind: "installed", wallet })}
             />
@@ -281,7 +284,7 @@ function PairingPane({ uri }: { readonly uri: string | null }): ReactElement {
   );
 }
 
-function ApprovalPane({ wallet }: { readonly wallet: InjectedWallet }): ReactElement {
+function ApprovalPane({ wallet }: { readonly wallet: ExtensionWallet }): ReactElement {
   const { config } = useJabatStore();
   return (
     <Pane

@@ -1,4 +1,4 @@
-import type { InjectedWallet } from "@jabat/core";
+import type { ExtensionWallet } from "@jabat/core";
 
 /** An extension wallet that the user could install. */
 export interface SuggestedWallet {
@@ -15,9 +15,9 @@ export interface SuggestedWallet {
 
 export function isInstalled(
   suggestion: SuggestedWallet,
-  installed: readonly InjectedWallet[],
+  installed: readonly ExtensionWallet[],
 ): boolean {
-  return installed.some(({ rdns }) => suggestion.rdns.includes(rdns));
+  return installed.some((wallet) => "rdns" in wallet && suggestion.rdns.includes(wallet.rdns));
 }
 
 export interface InstallAdvice {

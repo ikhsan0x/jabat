@@ -11,11 +11,11 @@ React bindings for [Jabat](https://github.com/ikhsan0x/jabat). Experimental and 
 The modal lists, in this order:
 
 1. **Phone wallet**: pairing by QR code or link.
-2. **Installed**: every extension that announces itself through EIP-6963, known to Jabat or not. If
-   none does, `window.ethereum` appears as "Browser wallet".
-3. **More wallets**: well-known extensions to install. They load only when the modal opens.
-
-The last two need an `eip155` chain in your `config`.
+2. **Installed**: every extension that announces itself, known to Jabat or not. That is EIP-6963 for
+   `eip155` chains, where `window.ethereum` stands in if none does, and the Wallet Standard for `solana`
+   chains.
+3. **More wallets**: well-known extensions to install, for apps with an `eip155` chain. They load only
+   when the modal opens.
 
 ## Staying connected
 

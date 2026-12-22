@@ -14,6 +14,13 @@ export {
   type EthereumProviderOptions,
 } from "./ethereum-provider.ts";
 export {
+  type ConnectExtensionOptions,
+  connectExtension,
+  type ExtensionWallet,
+  extensionKey,
+  watchExtensions,
+} from "./extensions.ts";
+export {
   type ConnectInjectedOptions,
   connectInjected,
   type Eip1193Provider,
@@ -22,6 +29,14 @@ export {
 } from "./injected.ts";
 export type { AppMetadata } from "./messages.ts";
 export type { RequestOptions, Session, WalletRequest } from "./session.ts";
+export {
+  type ConnectSolanaOptions,
+  connectSolana,
+  type SolanaWallet,
+  type StandardAccount,
+  type StandardWallet,
+  watchSolanaWallets,
+} from "./solana-wallets.ts";
 export {
   type ConnectTransport,
   type PayloadHandler,
