@@ -20,6 +20,21 @@ findings, and `pnpm demo` starts the example app with a demo wallet.
 - Run `pnpm changeset` if the change affects a published package.
 - Write code comments and documentation in English.
 
+## Adding a wallet to the suggestions
+
+A wallet needs no entry to work: installed wallets that support EIP-6963 are found by themselves. The
+list in [catalog.ts](packages/react/src/wallets/catalog.ts) only suggests wallets to people who do not
+have them yet. Because a suggestion is a kind of trust, an entry needs all of this, with the evidence
+in the pull request:
+
+- The extension is in the Chrome Web Store and has at least 10,000 users.
+- The code of the published extension announces a provider through EIP-6963, and the script that does so
+  handles `eth_requestAccounts`.
+- `rdns` is copied from that code. Public wallet lists have several wrong ones, and a wrong one makes
+  the wallet appear twice.
+- `website` is the one its store page names.
+- The icon is the one in the extension, as a 96 by 96 pixel WebP file.
+
 ## Changing the protocol
 
 A change to the bytes on the wire has to update [docs/PROTOCOL.md](docs/PROTOCOL.md) and, where they

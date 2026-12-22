@@ -1,32 +1,38 @@
 /* Override these variables to match your app. */
 :root {
-  --jabat-accent: #16181d;
+  --jabat-accent: #14161b;
   --jabat-accent-text: #ffffff;
   --jabat-surface: #ffffff;
-  --jabat-text: #16181d;
-  --jabat-muted: #5c6270;
-  --jabat-border: #d9dce3;
-  --jabat-hover: #f1f2f5;
+  --jabat-tint: #f5f6f8;
+  --jabat-text: #14161b;
+  --jabat-muted: #5d6473;
+  --jabat-border: #dfe2e8;
+  --jabat-hover: #e9ebf0;
   --jabat-radius: 12px;
   --jabat-font: inherit;
 }
 
-@media (prefers-color-scheme: dark) {
+/* Follows the `color-scheme` of the page, so the modal is only dark where the page is. */
+@supports (color: light-dark(#000, #fff)) {
   :root {
-    --jabat-accent: #f1f2f5;
-    --jabat-accent-text: #16181d;
-    --jabat-surface: #1c1f26;
-    --jabat-text: #f1f2f5;
-    --jabat-muted: #a3a9b8;
-    --jabat-border: #3a3f4b;
-    --jabat-hover: #282c35;
+    --jabat-accent: light-dark(#14161b, #f2f3f5);
+    --jabat-accent-text: light-dark(#ffffff, #14161b);
+    --jabat-surface: light-dark(#ffffff, #1d2026);
+    --jabat-tint: light-dark(#f5f6f8, #16181d);
+    --jabat-text: light-dark(#14161b, #f2f3f5);
+    --jabat-muted: light-dark(#5d6473, #a4aab8);
+    --jabat-border: light-dark(#dfe2e8, #343944);
+    --jabat-hover: light-dark(#e9ebf0, #2a2e37);
   }
 }
+
+/* Buttons */
 
 .jabat-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   box-sizing: border-box;
   min-height: 44px;
   padding: 0 18px;
@@ -39,10 +45,13 @@
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
+  transition:
+    background-color 0.15s,
+    opacity 0.15s;
 }
 
 .jabat-button:hover {
-  opacity: 0.88;
+  opacity: 0.86;
 }
 
 .jabat-button:disabled {
@@ -61,68 +70,11 @@
   opacity: 1;
 }
 
-.jabat-dialog {
-  box-sizing: border-box;
-  width: min(360px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
-  padding: 20px;
-  border: 1px solid var(--jabat-border);
-  border-radius: calc(var(--jabat-radius) + 8px);
-  background: var(--jabat-surface);
-  color: var(--jabat-text);
-  font-family: var(--jabat-font);
-  font-size: 16px;
-  line-height: 1.45;
-  overflow-y: auto;
-}
-
-.jabat-dialog::backdrop {
-  background: rgb(10 12 16 / 55%);
-}
-
-.jabat-dialog p {
-  margin: 0;
-}
-
-.jabat-dialog section {
-  display: block;
-}
-
-.jabat-dialog .jabat-pair {
-  display: flex;
-  flex-direction: column;
-}
-
-.jabat-dialog section + section {
-  margin-top: 20px;
-}
-
-.jabat-dialog h3 {
-  margin: 0 0 8px;
-  color: var(--jabat-muted);
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.jabat-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-
-.jabat-header h2 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 650;
-}
-
-.jabat-close {
+.jabat-icon-button {
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
-  margin: -10px -12px -10px 0;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -131,66 +83,323 @@
   cursor: pointer;
 }
 
-.jabat-close:hover {
+.jabat-icon-button:hover {
+  background: var(--jabat-hover);
   color: var(--jabat-text);
 }
 
-.jabat-close svg {
-  width: 16px;
+.jabat-icon-button svg {
+  width: 18px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.75;
   stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.75;
 }
 
-.jabat-wallets {
-  display: grid;
-  gap: 8px;
+/* Dialog */
+
+.jabat-dialog {
+  box-sizing: border-box;
+  width: min(380px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid var(--jabat-border);
+  border-radius: calc(var(--jabat-radius) + 10px);
+  background: var(--jabat-surface);
+  color: var(--jabat-text);
+  box-shadow: 0 24px 64px -16px rgb(10 12 16 / 35%);
+  font-family: var(--jabat-font);
+  font-size: 16px;
+  line-height: 1.45;
+  text-align: start;
+  overflow: hidden auto;
+}
+
+.jabat-dialog::backdrop {
+  background: rgb(10 12 16 / 55%);
+}
+
+.jabat-dialog h2,
+.jabat-dialog h3,
+.jabat-dialog p {
+  margin: 0;
+  font-family: inherit;
+  letter-spacing: normal;
+}
+
+.jabat-dialog h2 {
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.jabat-dialog h3 {
+  font-size: 18px;
+  font-weight: 650;
+  text-wrap: balance;
+}
+
+.jabat-dialog section {
+  display: block;
   margin: 0;
   padding: 0;
-  list-style: none;
 }
 
-.jabat-wallets button {
+.jabat-header {
+  display: flex;
+  align-items: center;
+  min-height: 60px;
+  padding: 0 8px 0 20px;
+}
+
+.jabat-header h2 {
+  flex: 1;
+}
+
+.jabat-back {
+  display: none;
+}
+
+/* Icons */
+
+.jabat-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  object-fit: contain;
+}
+
+.jabat-letter {
+  background: var(--jabat-border);
+  color: var(--jabat-text);
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.jabat-qr-tile {
+  background: var(--jabat-accent);
+  color: var(--jabat-accent-text);
+}
+
+.jabat-qr-tile svg {
+  width: 62%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.jabat-button .jabat-tile {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+/* Connect dialog: the wallets on one side, the chosen one on the other. */
+
+.jabat-connect {
+  width: min(720px, calc(100vw - 32px));
+  height: min(540px, calc(100dvh - 32px));
+  overflow: hidden;
+}
+
+.jabat-connect[open] {
+  display: grid;
+  grid-template: 60px minmax(0, 1fr) / 300px minmax(0, 1fr);
+}
+
+.jabat-connect::before {
+  grid-area: 1 / 1 / 3 / 2;
+  border-inline-end: 1px solid var(--jabat-border);
+  background: var(--jabat-tint);
+  content: "";
+}
+
+.jabat-connect .jabat-header {
+  grid-area: 1 / 1 / 2 / 3;
+  z-index: 1;
+}
+
+.jabat-list {
+  display: flex;
+  grid-area: 2 / 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 12px;
+}
+
+.jabat-scroll {
+  flex: 1;
+  min-height: 0;
+  margin-inline: -12px;
+  padding: 0 12px 24px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  mask-image: linear-gradient(#000 calc(100% - 28px), transparent);
+}
+
+.jabat-group h3 {
+  padding: 16px 8px 6px;
+  color: var(--jabat-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.jabat-row {
   display: flex;
   align-items: center;
   gap: 12px;
+  box-sizing: border-box;
   width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--jabat-border);
+  min-height: 52px;
+  margin: 0;
+  padding: 8px;
+  border: 0;
   border-radius: var(--jabat-radius);
   background: transparent;
   color: inherit;
   font: inherit;
   font-weight: 600;
   text-align: start;
-  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-.jabat-wallets button:hover {
+.jabat-row:hover {
+  background: color-mix(in srgb, var(--jabat-hover) 60%, transparent);
+}
+
+.jabat-row[aria-pressed="true"] {
   background: var(--jabat-hover);
 }
 
-.jabat-icon {
+.jabat-name {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.jabat-name small {
+  display: block;
+  color: var(--jabat-muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.jabat-action {
+  color: var(--jabat-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.jabat-row:hover .jabat-action {
+  color: inherit;
+}
+
+.jabat-search {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 8px;
+  padding: 0 14px;
+  border: 1px solid var(--jabat-border);
+  border-radius: var(--jabat-radius);
+  background: var(--jabat-surface);
+  color: inherit;
+  font: inherit;
+}
+
+.jabat-search::placeholder {
+  color: var(--jabat-muted);
+  opacity: 1;
+}
+
+.jabat-empty {
+  padding: 20px 8px;
+  color: var(--jabat-muted);
+}
+
+.jabat-detail {
+  grid-area: 2 / 2;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.jabat-detail:focus {
+  outline: none;
+}
+
+/* What a dialog says or asks, centred. */
+
+.jabat-pane {
   display: grid;
-  flex: none;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: var(--jabat-hover);
-  object-fit: cover;
+  place-content: center;
+  justify-items: center;
+  gap: 20px;
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: 4px 32px 28px;
+  text-align: center;
+}
+
+.jabat-detail .jabat-pane {
+  /* Leaves out the header, so that the content is centred in the whole pane. */
+  padding-bottom: 60px;
+}
+
+.jabat-detail .jabat-pairing {
+  padding-bottom: 28px;
+}
+
+.jabat-pane > .jabat-tile,
+.jabat-handshake .jabat-tile {
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  font-size: 26px;
+}
+
+.jabat-text {
+  max-width: 300px;
+}
+
+.jabat-text p {
+  padding-top: 4px;
+  color: var(--jabat-muted);
+}
+
+.jabat-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.jabat-address {
+  max-width: 300px;
+  font-family: ui-monospace, monospace;
+  font-size: 15px;
+  overflow-wrap: anywhere;
 }
 
 /* Always dark on white, because many scanners cannot read an inverted code. */
 .jabat-qr {
   box-sizing: border-box;
+  width: 268px;
+  max-width: 100%;
   aspect-ratio: 1;
   padding: 16px;
   border: 1px solid var(--jabat-border);
-  border-radius: var(--jabat-radius);
+  border-radius: calc(var(--jabat-radius) + 6px);
   background: #ffffff;
+}
+
+.jabat-qr[aria-busy="true"] {
+  background: var(--jabat-hover);
 }
 
 .jabat-qr svg {
@@ -198,37 +407,106 @@
   width: 100%;
 }
 
-.jabat-hint {
-  padding: 12px 0 16px;
-  color: var(--jabat-muted);
-  font-size: 14px;
+/* The app and the wallet reach for each other while the wallet asks the user. */
+.jabat-handshake {
+  display: flex;
 }
 
-.jabat-actions {
-  display: grid;
-  gap: 8px;
+.jabat-handshake .jabat-tile {
+  animation: jabat-reach 1.4s ease-in-out infinite alternate;
 }
 
-.jabat-notice {
-  display: grid;
-  justify-items: center;
-  gap: 16px;
-  padding: 16px 0 4px;
-  text-align: center;
+.jabat-handshake .jabat-tile:last-child {
+  --jabat-direction: 1;
 }
 
-.jabat-address {
-  padding-bottom: 16px;
-  font-family: ui-monospace, monospace;
-  font-size: 14px;
-  overflow-wrap: anywhere;
+@keyframes jabat-reach {
+  from {
+    transform: translateX(calc(var(--jabat-direction, -1) * 22px));
+  }
+
+  to {
+    transform: translateX(calc(var(--jabat-direction, -1) * 3px));
+  }
 }
 
 .jabat-button:focus-visible,
-.jabat-close:focus-visible,
-.jabat-wallets button:focus-visible {
+.jabat-icon-button:focus-visible,
+.jabat-row:focus-visible,
+.jabat-search:focus-visible {
   outline: 2px solid var(--jabat-text);
   outline-offset: 2px;
+}
+
+.jabat-row:focus-visible,
+.jabat-search:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (max-width: 639px) {
+  /* A sheet from the bottom, within reach of the thumb. It leaves the page visible above it,
+     except on screens so small that the list would get too short to use. */
+  .jabat-connect {
+    --jabat-sheet: max(min(68dvh, 540px), min(100dvh - 24px, 400px));
+
+    width: 100vw;
+    height: fit-content;
+    max-height: var(--jabat-sheet);
+    margin: auto 0 0;
+    border-width: 1px 0 0;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  .jabat-connect[open] {
+    grid-template: 60px minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  /* Keeps its height while searching, so that the search field stays where it is. */
+  .jabat-connect:not(.jabat-detail-open):has(.jabat-search) {
+    height: var(--jabat-sheet);
+  }
+
+  .jabat-connect::before {
+    display: none;
+  }
+
+  .jabat-connect .jabat-header {
+    grid-area: 1 / 1;
+  }
+
+  .jabat-connect .jabat-row[aria-pressed="true"]:not(:hover) {
+    background: transparent;
+  }
+
+  .jabat-connect .jabat-detail,
+  .jabat-detail-open .jabat-list {
+    display: none;
+  }
+
+  .jabat-connect.jabat-detail-open .jabat-detail {
+    display: block;
+    grid-area: 2 / 1;
+  }
+
+  .jabat-detail-open .jabat-header {
+    padding-inline-start: 8px;
+  }
+
+  .jabat-detail-open .jabat-back {
+    display: grid;
+  }
+
+  .jabat-detail .jabat-pane {
+    gap: 16px;
+    padding-inline: 20px;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+
+  .jabat-qr {
+    width: 208px;
+    padding: 14px;
+  }
 }
 
 /* Opening a wallet app only makes sense on the phone that has it. */
@@ -238,18 +516,34 @@
   }
 }
 
-/* A phone cannot scan its own screen, so the buttons come before the code. */
+/* A phone cannot scan its own screen, so there the code comes last. */
 @media (pointer: coarse) {
-  .jabat-pair h3 {
-    order: -2;
+  .jabat-pairing .jabat-qr {
+    order: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .jabat-dialog,
+  .jabat-dialog::backdrop {
+    transition:
+      opacity 0.18s ease-out,
+      transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+
+    @starting-style {
+      opacity: 0;
+    }
   }
 
-  .jabat-actions {
-    order: -1;
-    padding-bottom: 16px;
+  .jabat-dialog {
+    @starting-style {
+      transform: translateY(12px);
+    }
   }
+}
 
-  .jabat-hint {
-    padding-bottom: 0;
+@media (prefers-reduced-motion: reduce) {
+  .jabat-handshake .jabat-tile {
+    animation: none;
   }
 }

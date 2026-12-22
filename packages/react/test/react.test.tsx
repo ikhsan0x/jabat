@@ -6,6 +6,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRelay } from "../../core/test/memory-relay.ts";
 import { ConnectButton, type JabatConfig, JabatProvider, useJabat } from "../src/index.ts";
+import { catalog } from "../src/wallets/catalog.ts";
 
 const address = "0x1111111111111111111111111111111111111111";
 const account = `eip155:1:${address}`;
@@ -161,11 +162,76 @@ describe("extension wallets", () => {
     render(<App />);
     await openModal();
     fireEvent.click(screen.getByRole("button", { name: /Fake/ }));
-    await screen.findByText("Approve the connection in Fake.");
+    await screen.findByText("Approve in Fake");
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await act(async () => approve([address]));
     expect(latest.status).toBe("disconnected");
     uninstall();
+  });
+});
+
+describe("wallet suggestions", () => {
+  const announce = (rdns: string) => {
+    const detail = { info: { uuid: "x", name: "Mine", rdns }, provider: { request: vi.fn() } };
+    act(() => {
+      window.dispatchEvent(new CustomEvent("eip6963:announceProvider", { detail }));
+    });
+  };
+
+  it("lists wallets to install, without the ones that are there already", async () => {
+    render(<App />);
+    await openModal();
+    expect(await screen.findByRole("button", { name: /MetaMask/ })).toBeDefined();
+    announce("io.metamask");
+    expect(screen.queryByRole("button", { name: /MetaMask/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Mine" })).toBeDefined();
+    expect(screen.getByRole("button", { name: /Rabby/ })).toBeDefined();
+  });
+
+  it("explains how to get a wallet and keeps the QR code ready", async () => {
+    render(<App />);
+    const uri = await openModal();
+    fireEvent.click(await screen.findByRole("button", { name: /Rabby/ }));
+    expect(screen.getByRole("link", { name: "Open website" }).getAttribute("href")).toBe(
+      "https://rabby.io/",
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Phone wallet/ }));
+    await screen.findByRole("img", { name: /QR code/ });
+    expect(latest.uri).toBe(uri);
+  });
+
+  it("filters by name", async () => {
+    render(<App />);
+    await openModal();
+    const search = await screen.findByRole("searchbox", { name: "Search wallets" });
+    fireEvent.change(search, { target: { value: "  rabb" } });
+    expect(screen.getByRole("button", { name: /Rabby/ })).toBeDefined();
+    expect(screen.queryByRole("button", { name: /MetaMask/ })).toBeNull();
+    fireEvent.change(search, { target: { value: "nonsense" } });
+    expect(screen.getByRole("status").textContent).toContain("nonsense");
+  });
+
+  it("suggests nothing when the app uses no eip155 chain", async () => {
+    config = { ...config, chains: ["solana:mainnet"] };
+    render(<App />);
+    await openModal();
+    await import("../src/wallets/catalog.ts");
+    expect(screen.queryByRole("searchbox")).toBeNull();
+  });
+});
+
+describe("wallet catalog", () => {
+  it("has no duplicates and links only to secure pages", () => {
+    const unique = (values: readonly string[]) => expect(new Set(values).size).toBe(values.length);
+    unique(catalog.map(({ name }) => name));
+    unique(catalog.map(({ chromeId }) => chromeId));
+    unique(catalog.flatMap(({ rdns }) => rdns));
+    for (const { rdns, icon, website, chromeId } of catalog) {
+      expect(rdns.length).toBeGreaterThan(0);
+      expect(icon).toMatch(/\.webp$/);
+      expect(new URL(website).protocol).toBe("https:");
+      expect(chromeId).toMatch(/^[a-p]{32}$/);
+    }
   });
 });
 

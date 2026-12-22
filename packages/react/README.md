@@ -8,6 +8,17 @@ React bindings for [Jabat](../../README.md). Experimental and not audited.
 - `ConnectButton` opens the modal, or shows the connected account.
 - `ConnectModal` is the modal alone, for use with your own button.
 
+The modal lists, in this order:
+
+1. **Phone wallet**: pairing by QR code or link.
+2. **Installed**: every extension that announces itself through EIP-6963, known to Jabat or not. If
+   none does, `window.ethereum` appears as "Browser wallet".
+3. **More wallets**: well-known extensions to install. They load only when the modal opens.
+
+The last two need an `eip155` chain in your `config`.
+
+## Styling
+
 Import `@jabat/react/styles.css` for the default look, and override its variables to match your app:
 
 ```css
@@ -17,6 +28,10 @@ Import `@jabat/react/styles.css` for the default look, and override its variable
   --jabat-radius: 8px;
 }
 ```
+
+The modal is light unless your page says otherwise. To allow dark mode, set
+[`color-scheme`](https://developer.mozilla.org/docs/Web/CSS/color-scheme) on your page, for example
+`:root { color-scheme: light dark; }`.
 
 To build your own interface, call `connect()` and render `uri` as a QR code, or call
 `connect(wallet)` with one of the `wallets`.

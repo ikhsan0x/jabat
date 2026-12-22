@@ -13,7 +13,8 @@ other directly, and whoever carries the messages cannot read them.
 
 - **QR code and deep link pairing** between an app and any wallet that supports Jabat.
 - **Browser extension wallets** through [EIP-6963](https://eips.ethereum.org/EIPS/eip-6963),
-  behind the same `Session` interface.
+  behind the same `Session` interface. The connect window lists every one that is installed, and
+  suggests well-known ones that are not.
 - **End-to-end encryption.** Relays forward messages that they cannot read.
 - **Self-hosting.** The relay is a single small process without a database.
 
@@ -91,4 +92,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities as described in
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The names and logos of wallets belong to their owners. They are here only to help
+people recognise their wallet, and do not mean that anyone endorses Jabat.

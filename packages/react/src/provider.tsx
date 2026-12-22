@@ -25,10 +25,16 @@ export function JabatProvider({ config, children }: JabatProviderProps): ReactEl
 
 export type UseJabatResult = JabatState & Pick<JabatStore, "connect" | "cancel" | "disconnect">;
 
+/** @internal */
+export function useJabatStore(): JabatStore {
+  const store = useContext(JabatContext);
+  if (!store) throw new Error("Jabat components and hooks must be used inside a JabatProvider");
+  return store;
+}
+
 /** Returns the current connection and the functions that change it. */
 export function useJabat(): UseJabatResult {
-  const store = useContext(JabatContext);
-  if (!store) throw new Error("useJabat must be used inside a JabatProvider");
+  const store = useJabatStore();
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, () => INITIAL_STATE);
   const { connect, cancel, disconnect } = store;
   return { ...state, connect, cancel, disconnect };

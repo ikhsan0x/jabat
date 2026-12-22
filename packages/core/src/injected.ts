@@ -19,6 +19,7 @@ export interface InjectedWallet {
   readonly id: string;
   /** Self-declared by the extension, like `rdns` and `icon`. */
   readonly name: string;
+  /** Usually a reversed domain, such as `io.metamask`. Empty for `window.ethereum`. */
   readonly rdns: string;
   /** A `data:` URI. Render it with `<img>` only, because an SVG can contain scripts. */
   readonly icon: string | null;
@@ -42,8 +43,9 @@ function parseAnnouncement(detail: unknown): InjectedWallet | null {
 /**
  * Discovers extension wallets through EIP-6963.
  *
- * Calls the handler with the full list each time a new wallet appears. Returns a
- * function that stops watching. Does nothing outside a browser.
+ * Calls the handler with the full list each time a new wallet appears. When no wallet
+ * announces itself, the list holds `window.ethereum`, if there is one. Returns a function
+ * that stops watching. Does nothing outside a browser.
  */
 export function watchInjectedWallets(
   onChange: (wallets: readonly InjectedWallet[]) => void,
@@ -59,6 +61,20 @@ export function watchInjectedWallets(
   };
   window.addEventListener("eip6963:announceProvider", handleAnnouncement);
   window.dispatchEvent(new Event("eip6963:requestProvider"));
+  // Some wallets, mostly the browsers inside wallet apps, only offer the older `window.ethereum`.
+  // It does not say whose it is, and extensions overwrite each other's, so it is a last resort.
+  const legacy: unknown = (window as { ethereum?: unknown }).ethereum;
+  if (wallets.size === 0 && isRecord(legacy) && typeof legacy.request === "function") {
+    onChange([
+      {
+        id: "window.ethereum",
+        name: "Browser wallet",
+        rdns: "",
+        icon: null,
+        provider: legacy as unknown as Eip1193Provider,
+      },
+    ]);
+  }
   return () => window.removeEventListener("eip6963:announceProvider", handleAnnouncement);
 }
 

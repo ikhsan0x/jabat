@@ -69,7 +69,9 @@ export const INITIAL_STATE: JabatState = { ...DISCONNECTED, wallets: [] };
 
 /** Holds the connection outside React, so that rendering can never start or repeat it. */
 export class JabatStore {
-  readonly #config: JabatConfig;
+  readonly config: JabatConfig;
+  /** Extension wallets speak EIP-1193, so they only help with `eip155` chains. */
+  readonly supportsExtensions: boolean;
   readonly #listeners = new Set<() => void>();
   #state: JabatState = INITIAL_STATE;
   #pairing: Pairing | null = null;
@@ -77,7 +79,8 @@ export class JabatStore {
   #attempt = 0;
 
   constructor(config: JabatConfig) {
-    this.#config = config;
+    this.config = config;
+    this.supportsExtensions = config.chains.some((chain) => chain.startsWith("eip155:"));
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -89,10 +92,12 @@ export class JabatStore {
 
   /** Starts looking for extension wallets. Returns a function that shuts everything down. */
   start(): () => void {
-    const stopWatching = watchInjectedWallets((wallets) => {
-      this.#state = { ...this.#state, wallets };
-      this.#notify();
-    });
+    const stopWatching = this.supportsExtensions
+      ? watchInjectedWallets((wallets) => {
+          this.#state = { ...this.#state, wallets };
+          this.#notify();
+        })
+      : () => {};
     return () => {
       stopWatching();
       this.disconnect();
@@ -105,7 +110,7 @@ export class JabatStore {
     this.#update({ ...DISCONNECTED, status: "connecting", wallet, error: null });
     try {
       const session = wallet
-        ? await connectInjected(wallet, this.#config)
+        ? await connectInjected(wallet, this.config)
         : await this.#pair(attempt);
       if (attempt !== this.#attempt) {
         await session?.disconnect();
@@ -134,7 +139,7 @@ export class JabatStore {
   };
 
   async #pair(attempt: number): Promise<Session | null> {
-    const pairing = await createPairing(this.#config);
+    const pairing = await createPairing(this.config);
     if (attempt !== this.#attempt) {
       pairing.cancel();
       return null;

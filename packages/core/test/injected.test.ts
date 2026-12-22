@@ -99,6 +99,26 @@ describe("watchInjectedWallets", () => {
   });
 });
 
+describe("window.ethereum", () => {
+  afterEach(() => {
+    delete (window as { ethereum?: unknown }).ethereum;
+  });
+
+  it("stands in for wallets that do not announce themselves, until one does", () => {
+    const legacy = new FakeProvider();
+    (window as { ethereum?: unknown }).ethereum = legacy;
+    const onChange = vi.fn();
+    const stop = watchInjectedWallets(onChange);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith([
+      expect.objectContaining({ name: "Browser wallet", rdns: "", provider: legacy }),
+    ]);
+    const detail = { info: { uuid: "a", name: "A", rdns: "example.a" }, provider: legacy };
+    window.dispatchEvent(new CustomEvent("eip6963:announceProvider", { detail }));
+    expect(onChange).toHaveBeenLastCalledWith([expect.objectContaining({ name: "A" })]);
+    stop();
+  });
+});
+
 describe("connectInjected", () => {
   it("offers the accounts on every requested eip155 chain", async () => {
     const session = await connectInjected(walletWith(new FakeProvider()), { chains });

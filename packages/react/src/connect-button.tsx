@@ -1,6 +1,7 @@
 import { type ReactElement, useCallback, useState } from "react";
 import { ConnectModal } from "./connect-modal.tsx";
 import { Dialog } from "./dialog.tsx";
+import { CopyButton, Tile } from "./parts.tsx";
 import { useJabat } from "./provider.tsx";
 
 export interface ConnectButtonProps {
@@ -29,7 +30,7 @@ function PairButton({ label }: { readonly label: string }): ReactElement {
 }
 
 function AccountButton(): ReactElement {
-  const { accounts, disconnect } = useJabat();
+  const { accounts, wallet, disconnect } = useJabat();
   const [isOpen, setIsOpen] = useState(false);
   const address = addressOf(accounts[0] ?? "");
   return (
@@ -40,14 +41,21 @@ function AccountButton(): ReactElement {
         aria-label={`Connected account ${address}`}
         onClick={() => setIsOpen(true)}
       >
+        {wallet && <Tile {...wallet} />}
         {shorten(address)}
       </button>
       {isOpen && (
         <Dialog title="Connected account" onClose={() => setIsOpen(false)}>
-          <p className="jabat-address">{address}</p>
-          <button type="button" className="jabat-button" onClick={disconnect}>
-            Disconnect
-          </button>
+          <div className="jabat-pane">
+            {wallet && <Tile {...wallet} />}
+            <p className="jabat-address">{address}</p>
+            <div className="jabat-buttons">
+              <CopyButton value={address} label="Copy address" />
+              <button type="button" className="jabat-button" onClick={disconnect}>
+                Disconnect
+              </button>
+            </div>
+          </div>
         </Dialog>
       )}
     </>
