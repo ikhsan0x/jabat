@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { formatDollars } from "./networks/ethereum.ts";
 import { formatAmount } from "./networks/network.ts";
 import { fetchBalance } from "./networks/rpc.ts";
 import { useJabat, useJabatStore } from "./provider.tsx";
@@ -12,6 +13,8 @@ export interface Balance {
   readonly value: bigint | null;
   /** Shortened for display, with the symbol, such as `1.2345 ETH`. */
   readonly text: string | null;
+  /** The value in dollars, such as `$1,234.56`, or `null` if the price is not known. */
+  readonly usd: string | null;
   refresh(): void;
 }
 
@@ -27,22 +30,29 @@ interface Answer {
  * Asks again every 30 seconds while the page is visible, and after every transaction.
  */
 export function useBalance(): Balance {
-  const { networkOf } = useJabatStore();
+  const { networkOf, ethereum } = useJabatStore();
   const { chainId, address, activity } = useJabat();
   const [answer, setAnswer] = useState<Answer | null>(null);
+  const [price, setPrice] = useState<Answer | null>(null);
   const [round, setRound] = useState(0);
   const refresh = useCallback(() => setRound((last) => last + 1), []);
 
   const network = chainId ? networkOf(chainId) : null;
   const canAsk = network?.rpcUrl && address;
   const question = canAsk ? `${chainId}:${address}` : null;
+  const feed = network?.usdFeed ?? null;
   const finished = activity.filter(({ status }) => status !== "pending").length;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: A finished transaction and `refresh` only ask again.
   useEffect(() => {
     if (!network || !address || !question) return;
     let isCurrent = true;
+    const askForPrice = async (): Promise<void> => {
+      const value = feed && (await ethereum.priceOf(feed));
+      if (feed && isCurrent) setPrice({ question: feed, value: value || null });
+    };
     const ask = async (): Promise<void> => {
+      void askForPrice();
       const value = await fetchBalance(network, address).catch(() => null);
       if (!isCurrent) return;
       // A balance that was right a moment ago is better than none.
@@ -61,12 +71,15 @@ export function useBalance(): Balance {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", askIfVisible);
     };
-  }, [network, address, question, finished, round]);
+  }, [network, address, question, feed, ethereum, finished, round]);
 
-  if (!network || !question) return { status: "unavailable", value: null, text: null, refresh };
-  if (answer?.question !== question) return { status: "loading", value: null, text: null, refresh };
+  const nothing = { value: null, text: null, usd: null, refresh };
+  if (!network || !question) return { status: "unavailable", ...nothing };
+  if (answer?.question !== question) return { status: "loading", ...nothing };
   const { value } = answer;
-  if (value === null) return { status: "failed", value, text: null, refresh };
+  if (value === null) return { status: "failed", ...nothing };
   const text = `${formatAmount(value, network.decimals)} ${network.symbol}`.trim();
-  return { status: "ready", value, text, refresh };
+  const known = price?.question === feed ? price?.value : null;
+  const usd = known ? formatDollars(value, network.decimals, known) : null;
+  return { status: "ready", value, text, usd, refresh };
 }

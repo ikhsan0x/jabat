@@ -165,7 +165,47 @@ describe("the account window", () => {
     expect(await dialog.findByText("0 ETH")).toBeDefined();
   });
 
-  it("asks no network for a balance if the app names no RPC URL", async () => {
+  it("shows the name and the value in dollars", async () => {
+    const word = (value: bigint | number) => value.toString(16).padStart(64, "0");
+    const name = `0x${[96, 0, 0, 9].map(word).join("")}${"616c6963652e657468".padEnd(64, "0")}`;
+    const price = `0x${[1, 155_491_000_000, 0, Math.floor(Date.now() / 1000), 1].map(word).join("")}`;
+    answers.eth_call = (_: string, [{ to, data }]: [{ to: string; data: string }]) =>
+      to.startsWith("0xeeee") ? (data.includes("1".repeat(40)) ? name : `0x${word(96)}`) : price;
+    render(<App />);
+    await connect([first, second].flatMap((a) => [`${ethereum}:${a}`, `${sepolia}:${a}`]));
+    const account = await screen.findByRole("button", {
+      name: `Connected account alice.eth, ${first}`,
+    });
+    expect(account.textContent).toContain("alice.eth");
+    fireEvent.click(account);
+    const dialog = within(screen.getByRole("dialog"));
+    expect(await dialog.findByText("$3,109.82")).toBeDefined();
+    expect(dialog.getByText("alice.eth")).toBeDefined();
+    expect(dialog.getByText("0x1111…1111")).toBeDefined();
+    fireEvent.click(button(/^Account\s*1 of 2/));
+    expect(await screen.findByRole("button", { name: /^alice.eth/ })).toBeDefined();
+    expect(button(/^Account 2/)).toBeDefined();
+
+    // What is on a test network is worth nothing.
+    await act(() => latest.switchChain(sepolia));
+    fireEvent.click(button("Back"));
+    expect(dialog.queryByText(/\$/)).toBeNull();
+  });
+
+  it("never shows the name of another account", async () => {
+    const name = `0x${[96, 0, 0, 9].map((n) => n.toString(16).padStart(64, "0")).join("")}${"616c6963652e657468".padEnd(64, "0")}`;
+    answers.eth_call = (_: string, [{ data }]: [{ data: string }]) =>
+      data.includes("1".repeat(40)) ? name : new Promise(() => {});
+    render(<App />);
+    await connect([`${ethereum}:${first}`, `${ethereum}:${second}`]);
+    await screen.findByText("alice.eth");
+    act(() => latest.selectAccount(second));
+    expect(screen.queryByText("alice.eth")).toBeNull();
+    expect(screen.getByText("0x2222…2222")).toBeDefined();
+  });
+
+  it("asks no network for anything if the app names no RPC URL", async () => {
+    config = { ...config, networks: {} };
     render(<App />);
     await connect([`${sepolia}:${first}`]);
     openAccount();

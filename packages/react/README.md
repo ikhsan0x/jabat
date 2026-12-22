@@ -48,7 +48,7 @@ blocked anyway, `ConnectButton` asks the user to click once more. Without it, wa
 `ConnectButton` turns into two buttons: one for the network, if your app uses several, and one for the
 account. They open a window where the user can:
 
-- see the balance of the network's own currency,
+- see their ENS name, and the balance of the network's own currency with its value in dollars,
 - switch the network, which an extension is asked to do as well, or to add it first,
 - switch between the accounts they shared,
 - receive something, with a QR code of the address,
@@ -78,6 +78,17 @@ const config = {
   },
 };
 ```
+
+The RPC URL of Ethereum, `eip155:1`, does more than the others: names come from
+[ENS](https://ens.domains), and prices from the [Chainlink](https://docs.chain.link/data-feeds) feeds there, for
+ETH, BNB, POL, AVAX, SOL and XDAI on every network that uses them. Set it even if your app does not use
+Ethereum, or leave it out if you want neither. The endpoint then sees the address of the user on any Ethereum
+network.
+
+- A name counts only if it also points back to the address, and only if it is stored on Ethereum itself. Names
+  that are kept elsewhere, such as those of `base.eth`, do not show up.
+- What is on a test network has no value, so none is shown. Neither is a price that is older than a day.
+- For a currency of your own, set `usdFeed` of its network to a Chainlink feed in dollars on Ethereum.
 
 If you have a content security policy, allow the endpoints in `connect-src`.
 
@@ -109,6 +120,10 @@ function Pay() {
   return <button onClick={pay}>Pay 0.01 ETH of {text}</button>;
 }
 ```
+
+`useBalance()` returns the balance as `value`, `text` and `usd`. `useName()` returns the ENS name of the user,
+and `useName(address)` that of anyone else. A name is only for people to read: it can change hands, so always
+work with the address.
 
 ## Staying connected
 

@@ -10,6 +10,11 @@ export interface Network {
   readonly explorerUrl: string | null;
   /** A JSON-RPC endpoint. Without one, there is no balance. */
   readonly rpcUrl: string | null;
+  /**
+   * The Chainlink feed on Ethereum that knows the price of the currency in dollars. Without one, and
+   * on test networks, no value is shown.
+   */
+  readonly usdFeed: string | null;
   readonly isTestnet: boolean;
   /** An image. Without one, the first letter of the name is shown. */
   readonly icon: string | null;
@@ -59,6 +64,16 @@ const KNOWN_TESTNETS: Readonly<Record<string, KnownNetwork>> = {
   ],
 };
 
+/** By symbol. For the known networks only, because anyone can call their currency ETH. */
+const USD_FEEDS: Readonly<Record<string, string>> = {
+  AVAX: "0xFF3EEb22B5E3dE6e705b44749C2559d704923FD7",
+  BNB: "0x14e613AC84a31f709eadbdF89C6CC390fDc9540A",
+  ETH: "0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419",
+  POL: "0x7bAC85A8a13A4BcD8abb3eB7d6b4d632c5a57676",
+  SOL: "0x4ffC43a60e009B551865A93d232E33Fce9f01507",
+  XDAI: "0xAed0c38402a5d19df6E4c03F4E2DceD6e29c1ee9",
+};
+
 /** Returns everything that is known about a network. The app's own words count first. */
 export function describeNetwork(chainId: string, config: NetworkConfig = {}): Network {
   const [name, symbol, explorerUrl] = KNOWN[chainId] ?? KNOWN_TESTNETS[chainId] ?? [];
@@ -70,6 +85,7 @@ export function describeNetwork(chainId: string, config: NetworkConfig = {}): Ne
     decimals: namespace === "solana" ? 9 : 18,
     explorerUrl: explorerUrl ?? null,
     rpcUrl: null,
+    usdFeed: (chainId in KNOWN && USD_FEEDS[symbol ?? ""]) || null,
     isTestnet: chainId in KNOWN_TESTNETS,
     icon: null,
     ...config,

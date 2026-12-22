@@ -127,6 +127,12 @@
   color: var(--jabat-muted);
 }
 
+.jabat-button-account {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .jabat-button-balance {
   padding-inline-end: 10px;
   border-inline-end: 1px solid var(--jabat-border);
@@ -547,10 +553,23 @@
   font-size: 12px;
 }
 
+.jabat-identity > .jabat-account-name {
+  max-width: 100%;
+  padding-top: 14px;
+  font-size: 18px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
 .jabat-identity > .jabat-short-address {
   padding-top: 14px;
   color: var(--jabat-muted);
   font-weight: 500;
+}
+
+.jabat-identity > .jabat-account-name + .jabat-short-address {
+  padding-top: 0;
 }
 
 .jabat-identity > .jabat-balance-line {
@@ -558,6 +577,11 @@
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
+}
+
+.jabat-identity > .jabat-balance-value {
+  color: var(--jabat-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .jabat-skeleton {
@@ -799,7 +823,7 @@ a.jabat-row {
     padding: 0 8px 14px;
   }
 
-  .jabat-identity > .jabat-short-address {
+  .jabat-identity > .jabat-badged + p {
     padding-top: 10px;
   }
 

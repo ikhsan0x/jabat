@@ -12,3 +12,4 @@ export {
 export type { SessionStorage } from "./storage.ts";
 export type { ConnectionState, JabatConfig, JabatState, WalletWindow } from "./store.ts";
 export { type Balance, useBalance } from "./use-balance.ts";
+export { useName } from "./use-name.ts";

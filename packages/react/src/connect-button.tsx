@@ -7,6 +7,7 @@ import { NetworkTile } from "./networks/network-tile.tsx";
 import { shorten } from "./parts.tsx";
 import { useJabat, useJabatStore } from "./provider.tsx";
 import { useBalance } from "./use-balance.ts";
+import { useName } from "./use-name.ts";
 
 export interface ConnectButtonProps {
   /** Text shown while no wallet is connected. */
@@ -51,6 +52,7 @@ function AccountButtons({ showNetwork, showBalance }: AccountButtonsProps): Reac
   const { chainId, address, walletWindow } = useJabat();
   const { config, networkOf } = useJabatStore();
   const balance = useBalance();
+  const name = useName();
   const [view, setView] = useState<AccountView | null>(null);
   const close = useCallback(() => setView(null), []);
   const network = networkOf(chainId ?? "");
@@ -79,14 +81,14 @@ function AccountButtons({ showNetwork, showBalance }: AccountButtonsProps): Reac
         <button
           type="button"
           className="jabat-button jabat-secondary"
-          aria-label={`Connected account ${address}`}
+          aria-label={`Connected account ${name ? `${name}, ${address}` : address}`}
           onClick={() => setView("account")}
         >
           {showBalance && balance.text && (
             <span className="jabat-wide-only jabat-button-balance">{balance.text}</span>
           )}
           <Avatar address={address ?? ""} />
-          {shorten(address ?? "")}
+          <span className="jabat-button-account">{name ?? shorten(address ?? "")}</span>
         </button>
       </div>
       {view && <AccountDialog key={view} start={view} balance={balance} onClose={close} />}

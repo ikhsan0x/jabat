@@ -14,6 +14,7 @@ import {
 } from "@jabat/core";
 import { type Activity, ActivityLog } from "./activity.ts";
 import { currentChain, switchChain, watchChain } from "./extension-chain.ts";
+import { EthereumReader } from "./networks/ethereum.ts";
 import { describeNetwork, type Network, type NetworkConfig } from "./networks/network.ts";
 import { ObservedSession } from "./observed-session.ts";
 import {
@@ -38,8 +39,9 @@ export interface JabatConfig {
   /**
    * What the user sees of the networks, by CAIP-2 id. Jabat knows the names of the popular ones.
    *
-   * Give each an `rpcUrl` to show the balance and to follow transactions. The endpoint then sees
-   * the user's address.
+   * Give each an `rpcUrl` to show the balance and to follow transactions. With the one of Ethereum,
+   * `eip155:1`, Jabat also shows ENS names and values in dollars, even if the app does not use
+   * Ethereum itself. The endpoints then see the user's address.
    */
   readonly networks?: Readonly<Record<string, NetworkConfig>>;
   /** A wallet to offer that opens with a fingerprint. Without it, the modal offers none. */
@@ -134,6 +136,8 @@ export const INITIAL_STATE: JabatState = { ...DISCONNECTED, wallets: [], activit
 /** Holds the connection outside React, so that rendering can never start or repeat it. */
 export class JabatStore {
   readonly config: JabatConfig;
+  /** Knows names and prices, whatever network is in use. */
+  readonly ethereum: EthereumReader;
   /** Whether the app uses this kind of chain. */
   readonly usesEthereum: boolean;
   readonly usesSolana: boolean;
@@ -157,6 +161,7 @@ export class JabatStore {
       this.#state = { ...this.#state, activity: this.#activity.items };
       this.#notify();
     });
+    this.ethereum = new EthereumReader(this.networkOf("eip155:1"));
     this.usesEthereum = config.chains.some((chain) => chain.startsWith("eip155:"));
     this.usesSolana = config.chains.some((chain) => chain.startsWith("solana:"));
   }

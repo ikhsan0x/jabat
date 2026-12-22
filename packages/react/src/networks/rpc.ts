@@ -46,3 +46,10 @@ export async function fetchOutcome(
   if (!receipt) return null;
   return Number(receipt.status) === 1 ? "confirmed" : "failed";
 }
+
+/** Calls a contract without a transaction. Takes the data with `0x`, and returns it without. */
+export async function callContract(network: Network, to: string, data: string): Promise<string> {
+  const answer = await call(network, "eth_call", [{ to, data }, "latest"]);
+  if (typeof answer !== "string") throw new Error("The network gave no answer");
+  return answer.slice(2);
+}

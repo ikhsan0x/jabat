@@ -12,6 +12,7 @@ import { useJabat, useJabatStore } from "./provider.tsx";
 import { QrCode } from "./qr-code.tsx";
 import { parseAccount } from "./selection.ts";
 import type { Balance } from "./use-balance.ts";
+import { useName } from "./use-name.ts";
 
 export type AccountView = "account" | "networks" | "accounts" | "receive" | "activity";
 
@@ -76,6 +77,7 @@ interface OverviewProps {
 function Overview({ balance, onOpen }: OverviewProps): ReactElement | null {
   const { accounts, chainId, address, wallet, passkeyWallet, activity, disconnect } = useJabat();
   const { config, networkOf } = useJabatStore();
+  const name = useName();
   if (!chainId || !address) return null;
   const network = networkOf(chainId);
   const explorerUrl = explorerLink(network, "account", address);
@@ -89,6 +91,7 @@ function Overview({ balance, onOpen }: OverviewProps): ReactElement | null {
             <Avatar address={address} />
             <NetworkTile network={network} />
           </span>
+          {name && <p className="jabat-account-name">{name}</p>}
           <p className="jabat-short-address" title={address}>
             {shorten(address)}
           </p>
@@ -156,7 +159,7 @@ function Overview({ balance, onOpen }: OverviewProps): ReactElement | null {
 }
 
 function BalanceLine({ balance }: { readonly balance: Balance }): ReactElement | null {
-  const { status, text, refresh } = balance;
+  const { status, text, usd, refresh } = balance;
   switch (status) {
     case "unavailable":
       return null;
@@ -176,7 +179,12 @@ function BalanceLine({ balance }: { readonly balance: Balance }): ReactElement |
         </p>
       );
     case "ready":
-      return <p className="jabat-balance-line">{text}</p>;
+      return (
+        <>
+          <p className="jabat-balance-line">{text}</p>
+          {usd && <p className="jabat-balance-value">{usd}</p>}
+        </>
+      );
   }
 }
 
@@ -285,13 +293,11 @@ function AccountList({ onDone }: { readonly onDone: () => void }): ReactElement 
   return (
     <div className="jabat-page">
       {addressesOn(accounts, chainId).map((candidate, index) => (
-        <Row
+        <AccountRow
           key={candidate}
-          tile={<Avatar address={candidate} />}
-          name={`Account ${index + 1}`}
-          note={shorten(candidate)}
+          address={candidate}
+          position={index + 1}
           isSelected={candidate === address}
-          {...(candidate === address && { glyph: "check" as const })}
           onClick={() => {
             selectAccount(candidate);
             onDone();
@@ -299,6 +305,27 @@ function AccountList({ onDone }: { readonly onDone: () => void }): ReactElement 
         />
       ))}
     </div>
+  );
+}
+
+interface AccountRowProps {
+  readonly address: string;
+  readonly position: number;
+  readonly isSelected: boolean;
+  readonly onClick: () => void;
+}
+
+function AccountRow({ address, position, isSelected, onClick }: AccountRowProps): ReactElement {
+  const name = useName(address);
+  return (
+    <Row
+      tile={<Avatar address={address} />}
+      name={name ?? `Account ${position}`}
+      note={shorten(address)}
+      isSelected={isSelected}
+      {...(isSelected && { glyph: "check" as const })}
+      onClick={onClick}
+    />
   );
 }
 

@@ -56,6 +56,17 @@ describe("networks", () => {
   });
 });
 
+describe("prices", () => {
+  it("are known for real money only", () => {
+    expect(describeNetwork("eip155:1").usdFeed).toMatch(/^0x/);
+    expect(describeNetwork("eip155:8453").usdFeed).toBe(describeNetwork("eip155:1").usdFeed);
+    expect(describeNetwork("eip155:11155111").usdFeed).toBeNull();
+    // Anyone can call their currency ETH.
+    expect(describeNetwork("eip155:777", { symbol: "ETH" }).usdFeed).toBeNull();
+    expect(describeNetwork("eip155:999").usdFeed).toBeNull();
+  });
+});
+
 describe("select", () => {
   const accounts = ["eip155:1:0xa", "eip155:1:0xb", "eip155:10:0xa", `${solana}:abc`];
 
