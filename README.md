@@ -32,7 +32,8 @@ The packages are not on npm yet. To try them, run the demo.
 
 ## Try the demo
 
-You need Node.js 22.18 or later and [pnpm](https://pnpm.io).
+Online at **[jabat.kevincode.space](https://jabat.kevincode.space)**, with a phone, a browser extension or
+both. Or run it yourself. You need Node.js 22.18 or later and [pnpm](https://pnpm.io).
 
 ```bash
 pnpm install

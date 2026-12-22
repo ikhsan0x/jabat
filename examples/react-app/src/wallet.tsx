@@ -9,15 +9,34 @@ import {
   type WalletSession,
   type WalletSessionOptions,
 } from "@jabat/core";
-import { type ReactElement, StrictMode, useEffect, useRef, useState } from "react";
+import { type ReactElement, StrictMode, useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@jabat/react/styles.css";
 import "./page.css";
+import { Scanner } from "./scanner.tsx";
 
 const ADDRESS = "0xdE300000000000000000000000000000000000A1";
 const FAKE_SIGNATURE = `0x${"de".repeat(65)}`;
 /** A real wallet keeps this where it keeps its other secrets. */
 const STORAGE_KEY = "jabat-demo-wallet";
+
+/** The app opens this page with the pairing URI after the # when both are on one device. */
+function takeUriFromAddress(): string | null {
+  const uri = window.location.hash.slice(1);
+  if (!uri.startsWith("jabat:")) return null;
+  history.replaceState(null, "", window.location.pathname);
+  return uri;
+}
+
+/** Shows the text of a message to sign, instead of its bytes. */
+function describeParams({ method, params }: WalletRequest): string {
+  const [message] = Array.isArray(params) ? params : [];
+  if (method === "personal_sign" && typeof message === "string" && /^0x[0-9a-f]*$/.test(message)) {
+    const bytes = (message.slice(2).match(/../g) ?? []).map((byte) => Number.parseInt(byte, 16));
+    return new TextDecoder().decode(new Uint8Array(bytes));
+  }
+  return JSON.stringify(params, null, 2);
+}
 
 interface PendingRequest extends WalletRequest {
   answer(isApproved: boolean): void;
@@ -29,7 +48,9 @@ function Wallet(): ReactElement {
   const [session, setSession] = useState<WalletSession | null>(null);
   const [request, setRequest] = useState<PendingRequest | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [isScanning, setIsScanning] = useState(false);
   const pending = useRef<PendingRequest | null>(null);
+  const openRef = useRef<(link: string) => Promise<void>>(async () => {});
 
   const reset = (message: string): void => {
     localStorage.removeItem(STORAGE_KEY);
@@ -39,10 +60,11 @@ function Wallet(): ReactElement {
     setNotice(message);
   };
 
-  const open = async (): Promise<void> => {
+  const open = async (link: string): Promise<void> => {
+    setIsScanning(false);
     setNotice("Contacting the app");
     try {
-      const opened = await openPairing(uri);
+      const opened = await openPairing(link);
       opened.onDisconnect(() => reset("The app gave up on the connection."));
       setProposal(opened);
       setNotice(null);
@@ -51,6 +73,9 @@ function Wallet(): ReactElement {
       setNotice(error instanceof Error ? error.message : String(error));
     }
   };
+
+  openRef.current = open;
+  const handleScan = useCallback((link: string) => void openRef.current(link), []);
 
   /** Shows the request and waits for the decision. A newer request replaces an open one. */
   const askUser = (incoming: WalletRequest): Promise<string> =>
@@ -100,10 +125,18 @@ function Wallet(): ReactElement {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Only for the first render.
   useEffect(() => {
+    const link = takeUriFromAddress();
+    if (link) void open(link);
     const saved = localStorage.getItem(STORAGE_KEY);
     if (!saved) return;
     try {
       const resumed = resumeWalletSession(saved, options);
+      if (link) {
+        // This demo keeps one session at a time, so the new one replaces the old.
+        localStorage.removeItem(STORAGE_KEY);
+        void resumed.disconnect();
+        return;
+      }
       show(resumed);
       return () => resumed.close();
     } catch {
@@ -127,13 +160,29 @@ function Wallet(): ReactElement {
       </header>
 
       {!proposal && !session && (
+        <>
+          <p>
+            A stand-in for a real wallet, for trying <a href="/">the Jabat demo</a>. It holds no
+            keys, and its signatures are fake.
+          </p>
+          {isScanning ? (
+            <Scanner onScan={handleScan} />
+          ) : (
+            <button type="button" className="jabat-button" onClick={() => setIsScanning(true)}>
+              Scan code
+            </button>
+          )}
+        </>
+      )}
+
+      {!proposal && !session && (
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            void open();
+            void open(uri);
           }}
         >
-          <label htmlFor="uri">Pairing link</label>
+          <label htmlFor="uri">Or paste a pairing link</label>
           <input
             id="uri"
             value={uri}
@@ -141,7 +190,7 @@ function Wallet(): ReactElement {
             autoComplete="off"
             onChange={(event) => setUri(event.target.value)}
           />
-          <button type="submit" className="jabat-button" disabled={!uri}>
+          <button type="submit" className="jabat-button jabat-secondary" disabled={!uri}>
             Open link
           </button>
         </form>
@@ -178,7 +227,7 @@ function Wallet(): ReactElement {
         <section>
           <h2>{request.method}</h2>
           <p>On {request.chainId}</p>
-          <pre>{JSON.stringify(request.params, null, 2)}</pre>
+          <pre>{describeParams(request)}</pre>
           <div className="choices">
             <button type="button" className="jabat-button" onClick={() => request.answer(true)}>
               Approve

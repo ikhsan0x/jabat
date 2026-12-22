@@ -1,35 +1,78 @@
 import { ConnectButton, type JabatConfig, JabatProvider, useJabat } from "@jabat/react";
-import { type ReactElement, StrictMode, useState } from "react";
+import { type ReactElement, StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@jabat/react/styles.css";
 import "./page.css";
+import { RELAY_URL } from "./relay.ts";
 
 const config: JabatConfig = {
-  relayUrl: "ws://localhost:8787",
-  metadata: { name: "Jabat example app", url: window.location.origin },
+  relayUrl: RELAY_URL,
+  metadata: {
+    name: "Jabat demo",
+    url: window.location.origin,
+    icon: `${window.location.origin}/app.svg`,
+  },
   chains: ["eip155:1", "eip155:10"],
 };
 
+/** No installed app opens `jabat:` links yet, so this hands them to the demo wallet. */
+function useDemoWalletForLinks(): void {
+  useEffect(() => {
+    const handleClick = (event: MouseEvent): void => {
+      const link = (event.target as Element).closest('a[href^="jabat:"]');
+      if (!link) return;
+      event.preventDefault();
+      // The part after the # stays in the browser, which matters because the URI is a secret.
+      window.open(`/wallet.html#${link.getAttribute("href")}`, "_blank", "noopener");
+    };
+    document.addEventListener("click", handleClick);
+    return () => document.removeEventListener("click", handleClick);
+  }, []);
+}
+
 function App(): ReactElement {
   const { status } = useJabat();
+  useDemoWalletForLinks();
   return (
     <main>
       <header>
-        <h1>Example app</h1>
+        <h1>Jabat demo</h1>
         <ConnectButton />
       </header>
-      {status === "connected" ? (
-        <SignMessage />
-      ) : (
-        <p>
-          Connect a wallet to sign a message. No Jabat wallet yet? Open the{" "}
-          <a href="/wallet.html" target="_blank" rel="noreferrer">
-            demo wallet
-          </a>{" "}
-          in another tab, then paste the link from the connect window.
-        </p>
-      )}
+      {status === "connected" ? <SignMessage /> : <Instructions />}
+      <footer>
+        <a href="https://github.com/ikhsan0x/jabat">Source code</a>
+        <span>Experimental and not audited. Do not use it with real funds.</span>
+      </footer>
     </main>
+  );
+}
+
+function Instructions(): ReactElement {
+  const walletAddress = `${window.location.host}/wallet.html`;
+  return (
+    <>
+      <p>
+        Jabat connects crypto wallets to apps. Connect one here and sign a message. Signing a
+        message moves no money.
+      </p>
+      <dl>
+        <dt>With a phone and a computer</dt>
+        <dd>
+          Open <a href="/wallet.html">{walletAddress}</a> on your phone. That is the demo wallet.
+          Then choose <b>Connect wallet</b> on the computer, and scan the code.
+        </dd>
+        <dt>With one phone</dt>
+        <dd>
+          Choose <b>Connect wallet</b>, <b>Phone wallet</b> and <b>Open in wallet</b>. Come back to
+          this tab when you have approved.
+        </dd>
+        <dt>With a browser extension</dt>
+        <dd>
+          Choose <b>Connect wallet</b> and pick your wallet, such as MetaMask or Rabby.
+        </dd>
+      </dl>
+    </>
   );
 }
 

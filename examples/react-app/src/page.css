@@ -1,3 +1,9 @@
+:root {
+  /* Has to be here and not only in the HTML: the build replaces light-dark() with something that
+     depends on it. */
+  color-scheme: light dark;
+}
+
 body {
   margin: 0;
   background: light-dark(#f6f7f9, #121419);
@@ -84,4 +90,40 @@ output {
 
 output:empty {
   display: none;
+}
+
+dl {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+dt {
+  font-weight: 600;
+}
+
+dd {
+  margin: 0 0 14px;
+}
+
+footer {
+  display: grid;
+  gap: 4px;
+  padding-top: 16px;
+  border-top: 1px solid light-dark(#dfe2e8, #343944);
+  color: light-dark(#5d6473, #a4aab8);
+  font-size: 14px;
+}
+
+.scanner {
+  display: grid;
+  gap: 10px;
+}
+
+.scanner video {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 16px;
+  background: #000;
+  object-fit: cover;
 }

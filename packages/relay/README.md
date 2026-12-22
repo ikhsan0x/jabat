@@ -70,6 +70,7 @@ because everyone on the same mobile network can share one. Clients that go over 
 `@jabat/core` tries again after a pause.
 
 To know who is over a limit, the relay remembers addresses while they are connected and for about a minute
-afterwards. They stay in memory and are never logged.
+afterwards. They stay in memory and are never logged. Your proxy or hosting provider may keep logs of its
+own, so check those before you promise anything to users.
 
 `startRelay` offers the same server from code, with an option for each limit.
