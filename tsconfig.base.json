@@ -21,6 +21,7 @@
       "@jabat/core/protocol": ["./packages/core/src/protocol.ts"],
       "@jabat/react": ["./packages/react/src/index.ts"],
       "@jabat/passkey": ["./packages/passkey/src/index.ts"],
+      "@jabat/vanilla": ["./packages/vanilla/src/index.tsx"],
       "@jabat/wagmi": ["./packages/wagmi/src/index.ts"],
       "@jabat/relay": ["./packages/relay/src/index.ts"]
     }

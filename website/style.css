@@ -273,7 +273,8 @@ main :is(h2, h3) a:hover::after {
 }
 
 .hljs-number,
-.hljs-title {
+.hljs-title,
+.hljs-tag .hljs-name {
   color: light-dark(#0b5cad, #8cc4ff);
 }
 

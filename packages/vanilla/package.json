@@ -1,0 +1,51 @@
+{
+  "name": "@jabat/vanilla",
+  "version": "0.1.0",
+  "description": "Connect button and modal of Jabat for any website, with or without a framework.",
+  "keywords": [
+    "wallet",
+    "web3",
+    "javascript",
+    "vue",
+    "svelte",
+    "angular"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/ikhsan0x/jabat/tree/main/packages/vanilla#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ikhsan0x/jabat.git",
+    "directory": "packages/vanilla"
+  },
+  "bugs": "https://github.com/ikhsan0x/jabat/issues",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./dist/index.js",
+    "./jabat.global.js": "./dist/jabat.global.js",
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "unpkg": "./dist/jabat.global.js",
+  "jsdelivr": "./dist/jabat.global.js",
+  "files": [
+    "dist",
+    "THIRD-PARTY-NOTICES.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@jabat/core": "workspace:^",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@testing-library/preact": "^3.2.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.0.0"
+  }
+}

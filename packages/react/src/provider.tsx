@@ -20,6 +20,17 @@ export interface JabatProviderProps {
 export function JabatProvider({ config, children }: JabatProviderProps): ReactElement {
   const [store] = useState(() => new JabatStore(config));
   useEffect(() => store.start(), [store]);
+  return <StoreProvider store={store}>{children}</StoreProvider>;
+}
+
+/** @internal For a store that someone else starts and stops. */
+export function StoreProvider({
+  store,
+  children,
+}: {
+  readonly store: JabatStore;
+  readonly children?: ReactNode;
+}): ReactElement {
   return <JabatContext.Provider value={store}>{children}</JabatContext.Provider>;
 }
 

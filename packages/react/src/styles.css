@@ -1,32 +1,34 @@
-/* Override these variables to match your app. */
-:root {
-  --jabat-accent: #14161b;
-  --jabat-accent-text: #ffffff;
-  --jabat-surface: #ffffff;
-  --jabat-tint: #f5f6f8;
-  --jabat-text: #14161b;
-  --jabat-muted: #5d6473;
-  --jabat-border: #dfe2e8;
-  --jabat-hover: #e9ebf0;
-  --jabat-good: #17764f;
-  --jabat-bad: #c0322b;
-  --jabat-radius: 12px;
-  --jabat-font: inherit;
-}
-
-/* Follows the `color-scheme` of the page, so the modal is only dark where the page is. */
-@supports (color: light-dark(#000, #fff)) {
+/* Override these variables to match your app. In a layer, so that your own values always win. */
+@layer jabat {
   :root {
-    --jabat-accent: light-dark(#14161b, #f2f3f5);
-    --jabat-accent-text: light-dark(#ffffff, #14161b);
-    --jabat-surface: light-dark(#ffffff, #1d2026);
-    --jabat-tint: light-dark(#f5f6f8, #16181d);
-    --jabat-text: light-dark(#14161b, #f2f3f5);
-    --jabat-muted: light-dark(#5d6473, #a4aab8);
-    --jabat-border: light-dark(#dfe2e8, #343944);
-    --jabat-hover: light-dark(#e9ebf0, #2a2e37);
-    --jabat-good: light-dark(#17764f, #6fd3a6);
-    --jabat-bad: light-dark(#c0322b, #ff9a90);
+    --jabat-accent: #14161b;
+    --jabat-accent-text: #ffffff;
+    --jabat-surface: #ffffff;
+    --jabat-tint: #f5f6f8;
+    --jabat-text: #14161b;
+    --jabat-muted: #5d6473;
+    --jabat-border: #dfe2e8;
+    --jabat-hover: #e9ebf0;
+    --jabat-good: #17764f;
+    --jabat-bad: #c0322b;
+    --jabat-radius: 12px;
+    --jabat-font: inherit;
+  }
+
+  /* Follows the `color-scheme` of the page, so the modal is only dark where the page is. */
+  @supports (color: light-dark(#000, #fff)) {
+    :root {
+      --jabat-accent: light-dark(#14161b, #f2f3f5);
+      --jabat-accent-text: light-dark(#ffffff, #14161b);
+      --jabat-surface: light-dark(#ffffff, #1d2026);
+      --jabat-tint: light-dark(#f5f6f8, #16181d);
+      --jabat-text: light-dark(#14161b, #f2f3f5);
+      --jabat-muted: light-dark(#5d6473, #a4aab8);
+      --jabat-border: light-dark(#dfe2e8, #343944);
+      --jabat-hover: light-dark(#e9ebf0, #2a2e37);
+      --jabat-good: light-dark(#17764f, #6fd3a6);
+      --jabat-bad: light-dark(#c0322b, #ff9a90);
+    }
   }
 }
 

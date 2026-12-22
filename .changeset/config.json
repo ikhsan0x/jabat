@@ -4,7 +4,16 @@
   "commit": false,
   "format": false,
   "access": "public",
-  "fixed": [["@jabat/core", "@jabat/passkey", "@jabat/react", "@jabat/relay", "@jabat/wagmi"]],
+  "fixed": [
+    [
+      "@jabat/core",
+      "@jabat/passkey",
+      "@jabat/react",
+      "@jabat/relay",
+      "@jabat/vanilla",
+      "@jabat/wagmi"
+    ]
+  ],
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
   "ignore": ["@jabat/example-react-app", "@jabat/website"]

@@ -5,6 +5,7 @@ import bash from "highlight.js/lib/languages/bash";
 import css from "highlight.js/lib/languages/css";
 import json from "highlight.js/lib/languages/json";
 import typescript from "highlight.js/lib/languages/typescript";
+import xml from "highlight.js/lib/languages/xml";
 import { Marked, type Token } from "marked";
 import { type Page, pages, sections } from "./pages.ts";
 
@@ -15,6 +16,8 @@ hljs.registerLanguage("css", css);
 hljs.registerLanguage("json", json);
 hljs.registerLanguage("ts", typescript);
 hljs.registerLanguage("tsx", typescript);
+hljs.registerLanguage("js", typescript);
+for (const markup of ["html", "vue", "svelte"]) hljs.registerLanguage(markup, xml);
 
 interface Heading {
   readonly depth: number;

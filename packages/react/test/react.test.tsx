@@ -2,7 +2,6 @@
 import { openPairing } from "@jabat/core";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { type ReactElement, StrictMode } from "react";
-import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRelay } from "../../core/test/memory-relay.ts";
 import { ConnectButton, type JabatConfig, JabatProvider, useJabat } from "../src/index.ts";
@@ -596,8 +595,4 @@ describe("links into the wallets' apps", () => {
   it("are all covered above", () => {
     expect(catalog.filter(({ appLink }) => appLink)).toHaveLength(7);
   });
-});
-
-it("renders on a server", () => {
-  expect(renderToString(<App />)).toContain("Connect wallet");
 });

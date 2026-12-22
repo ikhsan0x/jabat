@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Jabat on a page without a framework and without a build." />
+    <link rel="icon" href="/app.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+    <title>Jabat without a framework</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Jabat without a framework</h1>
+        <div id="wallet"></div>
+      </header>
+      <p>
+        This page is plain HTML and JavaScript, with no build. It has the same button and the same
+        windows as <a href="/">the React demo</a>.
+      </p>
+      <p id="state"></p>
+      <div class="buttons">
+        <button type="button" id="sign" disabled>Sign a message</button>
+        <button type="button" id="receive" disabled>Receive</button>
+      </div>
+      <output id="outcome"></output>
+    </main>
+    <script src="jabat.global.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

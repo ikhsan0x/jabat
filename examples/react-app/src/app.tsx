@@ -54,6 +54,7 @@ function App(): ReactElement {
       <footer>
         <span>
           <a href="https://jabat.kevincode.space/docs/">Documentation</a> ·{" "}
+          <a href="https://jabat.kevincode.space/vanilla/">Without React</a> ·{" "}
           <a href="https://github.com/ikhsan0x/jabat">Source code</a>
         </span>
         <span>Experimental and not audited. Do not use it with real funds.</span>

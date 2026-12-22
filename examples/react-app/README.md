@@ -6,7 +6,8 @@
 - `passkey.html` is a wallet that opens with a fingerprint, built with `@jabat/passkey`. Its keys and
   signatures are real, but it connects only to Sepolia, a test network.
 
-`pnpm demo`, from the root of the repository, starts all of them together with a local relay.
+`pnpm demo`, from the root of the repository, starts all of them together with a local relay. It also serves
+[the page without a framework](../vanilla).
 
 A hosted copy runs at [jabat.kevincode.space](https://jabat.kevincode.space), with the relay at
 `wss://jabat-relay.kevincode.space`. Both are for trying Jabat, and can change or go away at any time. Run

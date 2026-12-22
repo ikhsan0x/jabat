@@ -12,8 +12,9 @@ export const sections: readonly { readonly title: string; readonly pages: readon
     pages: [
       { source: "README.md", slug: "", title: "Introduction" },
       { source: "packages/react/README.md", slug: "react", title: "React" },
+      { source: "packages/vanilla/README.md", slug: "vanilla", title: "Any website" },
       { source: "packages/wagmi/README.md", slug: "wagmi", title: "wagmi" },
-      { source: "packages/core/README.md", slug: "core", title: "Without a framework" },
+      { source: "packages/core/README.md", slug: "core", title: "Your own interface" },
     ],
   },
   {

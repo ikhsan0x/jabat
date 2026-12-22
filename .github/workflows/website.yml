@@ -11,6 +11,8 @@ on:
       - "packages/core/**"
       - "packages/passkey/**"
       - "packages/react/**"
+      - "packages/vanilla/**"
+      - "examples/vanilla/**"
       - "website/**"
       - "pnpm-lock.yaml"
       - ".github/workflows/website.yml"

@@ -28,13 +28,17 @@ other directly, and whoever carries the messages cannot read them.
 
 ## Packages
 
-| Package                              | For                                                          |
-| ------------------------------------ | ------------------------------------------------------------ |
-| [`@jabat/core`](packages/core)       | Apps and wallets, in any JavaScript runtime with `WebSocket` |
-| [`@jabat/react`](packages/react)     | React apps: hook, connect button and modal                   |
-| [`@jabat/wagmi`](packages/wagmi)     | Apps that use wagmi: connector                               |
-| [`@jabat/passkey`](packages/passkey) | Wallets in the browser that open with a fingerprint          |
-| [`@jabat/relay`](packages/relay)     | Running a relay                                              |
+| Package                              | For                                                           |
+| ------------------------------------ | ------------------------------------------------------------- |
+| [`@jabat/core`](packages/core)       | Apps and wallets, in any JavaScript runtime with `WebSocket`  |
+| [`@jabat/react`](packages/react)     | React apps: hook, connect button and modal                    |
+| [`@jabat/vanilla`](packages/vanilla) | Any other website: the same button and windows, without React |
+| [`@jabat/wagmi`](packages/wagmi)     | Apps that use wagmi: connector                                |
+| [`@jabat/passkey`](packages/passkey) | Wallets in the browser that open with a fingerprint           |
+| [`@jabat/relay`](packages/relay)     | Running a relay                                               |
+
+All of them are ES modules, for browsers, bundlers and Node.js 22.12 or later, where `require()` loads them as
+well. For a page without a build, `@jabat/vanilla` has a file for a script tag.
 
 The packages are not on npm yet. To try them, run the demo.
 
@@ -81,7 +85,8 @@ function Account() {
 }
 ```
 
-With wagmi, add the connector from [`@jabat/wagmi`](packages/wagmi). Without either, use `createPairing` from
+With wagmi, add the connector from [`@jabat/wagmi`](packages/wagmi). On any other website, use
+[`@jabat/vanilla`](packages/vanilla). For an interface of your own, use `createPairing` from
 [`@jabat/core`](packages/core), and `createEthereumProvider` for viem or ethers.
 
 ## Add it to a wallet

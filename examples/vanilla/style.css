@@ -1,0 +1,73 @@
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  background: light-dark(#f6f7f9, #121419);
+  color: light-dark(#16181d, #f1f2f5);
+  font:
+    16px / 1.5 system-ui,
+    sans-serif;
+}
+
+main {
+  display: grid;
+  gap: 20px;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 32px 20px;
+}
+
+header,
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.buttons {
+  justify-content: start;
+}
+
+h1,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 22px;
+}
+
+a {
+  color: inherit;
+}
+
+.buttons button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid light-dark(#b9bec9, #555c6b);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.buttons button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+#state,
+output {
+  overflow-wrap: anywhere;
+}
+
+#state:empty,
+output:empty {
+  display: none;
+}
