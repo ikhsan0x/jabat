@@ -1,19 +1,29 @@
 import {
   type AppMetadata,
+  type AppSession,
   type ConnectTransport,
   connectInjected,
   createPairing,
   type InjectedWallet,
   type Pairing,
+  resumeAppSession,
   type Session,
   watchInjectedWallets,
 } from "@jabat/core";
+import { ConnectionMemory, type SavedConnection, type SessionStorage } from "./storage.ts";
 
 export interface JabatConfig {
   readonly relayUrl: string;
   readonly metadata: AppMetadata;
   /** CAIP-2 ids of the chains the app asks for, such as `eip155:1`. */
   readonly chains: readonly string[];
+  /**
+   * Where to remember the connection, so that it survives a reload. Defaults to `localStorage`.
+   * Use `null` to forget it with the page.
+   *
+   * It holds the key of the session: a script that can read it can send requests to the wallet.
+   */
+  readonly storage?: SessionStorage | null;
   /** Replaces the WebSocket connection to the relay, for example in tests. */
   readonly connectTransport?: ConnectTransport;
 }
@@ -72,6 +82,7 @@ export class JabatStore {
   readonly config: JabatConfig;
   /** Extension wallets speak EIP-1193, so they only help with `eip155` chains. */
   readonly supportsExtensions: boolean;
+  readonly #memory: ConnectionMemory;
   readonly #listeners = new Set<() => void>();
   #state: JabatState = INITIAL_STATE;
   #pairing: Pairing | null = null;
@@ -80,6 +91,7 @@ export class JabatStore {
 
   constructor(config: JabatConfig) {
     this.config = config;
+    this.#memory = new ConnectionMemory(config.storage);
     this.supportsExtensions = config.chains.some((chain) => chain.startsWith("eip155:"));
   }
 
@@ -90,33 +102,42 @@ export class JabatStore {
 
   readonly getSnapshot = (): JabatState => this.#state;
 
-  /** Starts looking for extension wallets. Returns a function that shuts everything down. */
+  /**
+   * Restores the last connection, and starts looking for extension wallets.
+   *
+   * Returns a function that lets go of everything, without ending the session.
+   */
   start(): () => void {
-    const stopWatching = this.supportsExtensions
+    this.#restore();
+    const stopWatchingStorage = this.#memory.watch(() => this.#followOtherTab());
+    const stopWatchingWallets = this.supportsExtensions
       ? watchInjectedWallets((wallets) => {
           this.#state = { ...this.#state, wallets };
           this.#notify();
+          // The extension to return to may only have announced itself now.
+          this.#restore();
         })
       : () => {};
     return () => {
-      stopWatching();
-      this.disconnect();
+      stopWatchingStorage();
+      stopWatchingWallets();
+      this.#letGo();
     };
   }
 
   /** Connects to the given extension wallet, or pairs by QR code when there is none. */
   readonly connect = async (wallet: InjectedWallet | null = null): Promise<void> => {
-    const attempt = this.#supersede();
+    this.disconnect();
+    const attempt = this.#attempt;
     this.#update({ ...DISCONNECTED, status: "connecting", wallet, error: null });
     try {
-      const session = wallet
-        ? await connectInjected(wallet, this.config)
-        : await this.#pair(attempt);
-      if (attempt !== this.#attempt) {
-        await session?.disconnect();
-        return;
+      if (wallet) {
+        const session = await connectInjected(wallet, this.config);
+        this.#adopt(session, wallet, attempt, { kind: "extension", rdns: wallet.rdns });
+      } else {
+        const session = await this.#pair(attempt);
+        if (session) this.#adoptRelaySession(session, attempt);
       }
-      if (session) this.#adopt(session, wallet, attempt);
     } catch (error) {
       if (attempt !== this.#attempt) return;
       this.#pairing = null;
@@ -129,8 +150,9 @@ export class JabatStore {
 
   /** Ends the session, or gives up on the attempt in progress. */
   readonly disconnect = (): void => {
-    this.#supersede();
-    this.#update(DISCONNECTED);
+    void this.#state.session?.disconnect();
+    this.#memory.clear();
+    this.#letGo();
   };
 
   /** Gives up on the attempt in progress, but leaves an existing session alone. */
@@ -138,7 +160,7 @@ export class JabatStore {
     if (this.#state.status !== "connected") this.disconnect();
   };
 
-  async #pair(attempt: number): Promise<Session | null> {
+  async #pair(attempt: number): Promise<AppSession | null> {
     const pairing = await createPairing(this.config);
     if (attempt !== this.#attempt) {
       pairing.cancel();
@@ -149,25 +171,76 @@ export class JabatStore {
     return pairing.approval;
   }
 
-  #adopt(session: Session, wallet: InjectedWallet | null, attempt: number): void {
+  /** Returns to the remembered connection, if there is one and nothing else is going on. */
+  #restore(): void {
+    const saved = this.#state.status === "disconnected" ? this.#memory.read() : null;
+    if (saved?.kind === "relay") {
+      try {
+        const { connectTransport } = this.config;
+        const session = resumeAppSession(saved.session, connectTransport && { connectTransport });
+        this.#adoptRelaySession(session, ++this.#attempt);
+      } catch {
+        // It has expired, or something else wrote to the storage.
+        this.#memory.clear();
+      }
+    } else if (saved?.kind === "extension") {
+      const wallet = this.#state.wallets.find(({ rdns }) => rdns === saved.rdns);
+      if (wallet) void this.#restoreExtension(wallet, saved);
+    }
+  }
+
+  async #restoreExtension(wallet: InjectedWallet, saved: SavedConnection): Promise<void> {
+    const attempt = ++this.#attempt;
+    try {
+      const session = await connectInjected(wallet, { ...this.config, silent: true });
+      this.#adopt(session, wallet, attempt, saved);
+    } catch {
+      // The user withdrew the permission, or locked the wallet. They can connect again.
+      if (attempt === this.#attempt) this.#memory.clear();
+    }
+  }
+
+  /** Another tab connected or disconnected. The session is shared, so this tab does the same. */
+  #followOtherTab(): void {
+    this.#letGo();
+    this.#restore();
+  }
+
+  #adoptRelaySession(session: AppSession, attempt: number): void {
+    this.#adopt(session, null, attempt, { kind: "relay", session: session.save() });
+  }
+
+  #adopt(
+    session: Session,
+    wallet: InjectedWallet | null,
+    attempt: number,
+    saved: SavedConnection,
+  ): void {
+    if (attempt !== this.#attempt) {
+      void session.disconnect();
+      return;
+    }
     this.#pairing = null;
     const update = (accounts: readonly string[]): void => {
       this.#update({ status: "connected", uri: null, wallet, session, accounts, error: null });
     };
     session.onAccountsChange(update);
     session.onDisconnect(() => {
-      if (attempt === this.#attempt) this.#update(DISCONNECTED);
+      if (attempt !== this.#attempt) return;
+      this.#memory.clear();
+      this.#update(DISCONNECTED);
     });
+    this.#memory.write(saved);
     update(session.accounts);
   }
 
-  /** Makes room for a new attempt by ending whatever is going on. */
-  #supersede(): number {
-    const attempt = ++this.#attempt;
+  /** Stops whatever is going on in this tab. The session itself goes on. */
+  #letGo(): void {
+    this.#attempt++;
     this.#pairing?.cancel();
     this.#pairing = null;
-    void this.#state.session?.disconnect();
-    return attempt;
+    this.#state.session?.close();
+    this.#update(DISCONNECTED);
   }
 
   #update(connection: ConnectionState): void {

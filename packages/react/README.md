@@ -17,6 +17,15 @@ The modal lists, in this order:
 
 The last two need an `eip155` chain in your `config`.
 
+## Staying connected
+
+`JabatProvider` remembers the connection in `localStorage` and restores it after a reload, for up to seven
+days. Tabs of the same site share it. Extension wallets come back without asking the user again.
+
+Set `storage` in your `config` to use something else, such as `sessionStorage`, or to `null` to forget the
+connection with the page. The stored value contains the key of the session, so a script that runs in your
+page could send requests with it. The user still has to approve each one in the wallet.
+
 ## Styling
 
 Import `@jabat/react/styles.css` for the default look, and override its variables to match your app:

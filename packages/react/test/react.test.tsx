@@ -39,6 +39,7 @@ beforeEach(() => {
     this.open = false;
   };
   relay = new MemoryRelay();
+  localStorage.clear();
   config = {
     relayUrl: "wss://relay.example",
     metadata: { name: "Example", url: "https://app.example" },
@@ -100,7 +101,7 @@ describe("pairing by QR code", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(latest.status).toBe("disconnected");
     await waitFor(() => expect(relay.connections).toBe(0));
-    await expect(scan(uri)).rejects.toMatchObject({ code: "peer_offline" });
+    await expect(scan(uri)).rejects.toMatchObject({ code: "expired" });
   });
 
   it("notices when the wallet disconnects", async () => {
@@ -113,7 +114,7 @@ describe("pairing by QR code", () => {
     expect(latest.error).toBeNull();
   });
 
-  it("closes the connection when the provider unmounts", async () => {
+  it("cancels the pairing when the provider unmounts", async () => {
     const { unmount } = render(<App />);
     await openModal();
     unmount();
@@ -125,6 +126,81 @@ describe("pairing by QR code", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Connect wallet" }));
     expect(await screen.findByRole("alert")).toBeDefined();
+  });
+});
+
+describe("after a reload", () => {
+  async function connectAndLeave() {
+    const { unmount } = render(<App />);
+    const proposal = await scan(await openModal());
+    const wallet = await proposal.approve({ accounts: [account], onRequest: () => "signed" });
+    await waitFor(() => expect(latest.status).toBe("connected"));
+    unmount();
+    await waitFor(() => expect(relay.connections).toBe(1));
+    return wallet;
+  }
+
+  it("is still connected, and can still sign", async () => {
+    await connectAndLeave();
+    render(<App />);
+    expect(screen.getByRole("button", { name: `Connected account ${address}` })).toBeDefined();
+    expect(latest.accounts).toEqual([account]);
+    await expect(
+      latest.session?.request({ chainId: "eip155:1", method: "personal_sign" }),
+    ).resolves.toBe("signed");
+  });
+
+  it("notices that the wallet disconnected in the meantime, and forgets the session", async () => {
+    const wallet = await connectAndLeave();
+    await wallet.disconnect();
+    const { unmount } = render(<App />);
+    await waitFor(() => expect(latest.status).toBe("disconnected"));
+    unmount();
+    render(<App />);
+    expect(latest.status).toBe("disconnected");
+  });
+
+  it("is disconnected if the user disconnected, or if nothing may be stored", async () => {
+    await connectAndLeave();
+    const { unmount } = render(<App />);
+    act(() => latest.disconnect());
+    unmount();
+    const { unmount: unmountAgain } = render(<App />);
+    expect(latest.status).toBe("disconnected");
+    unmountAgain();
+
+    config = { ...config, storage: null };
+    await connectAndLeave();
+    render(<App />);
+    expect(latest.status).toBe("disconnected");
+  });
+
+  it("ignores a stored value that makes no sense", () => {
+    for (const value of ["nonsense", "{}", JSON.stringify({ kind: "relay", session: "{}" })]) {
+      localStorage.setItem("jabat.connection", value);
+      const { unmount } = render(<App />);
+      expect(latest.status).toBe("disconnected");
+      unmount();
+    }
+    expect(localStorage.getItem("jabat.connection")).toBeNull();
+  });
+
+  it("does what another tab does", async () => {
+    await connectAndLeave();
+    const stored = localStorage.getItem("jabat.connection") ?? "";
+    render(<App />);
+    /** Changes the storage like another tab would, which is the only case that causes an event. */
+    const changeElsewhere = (value: string | null) =>
+      act(() => {
+        if (value === null) localStorage.removeItem("jabat.connection");
+        else localStorage.setItem("jabat.connection", value);
+        const init = { key: "jabat.connection", storageArea: localStorage };
+        window.dispatchEvent(new StorageEvent("storage", init));
+      });
+    changeElsewhere(null);
+    expect(latest.status).toBe("disconnected");
+    changeElsewhere(stored);
+    expect(latest.status).toBe("connected");
   });
 });
 
@@ -148,6 +224,32 @@ describe("extension wallets", () => {
     await screen.findByRole("button", { name: `Connected account ${address}` });
     expect(latest.wallet?.name).toBe("Fake");
     await waitFor(() => expect(relay.connections).toBe(0));
+    uninstall();
+  });
+
+  it("comes back after a reload without asking, unless the user withdrew it", async () => {
+    const methods: string[] = [];
+    let isAllowed = true;
+    const uninstall = install(async ({ method }) => {
+      methods.push(method);
+      return isAllowed ? [address] : [];
+    });
+    const first = render(<App />);
+    await openModal();
+    fireEvent.click(screen.getByRole("button", { name: /Fake/ }));
+    await screen.findByRole("button", { name: `Connected account ${address}` });
+    first.unmount();
+
+    const second = render(<App />);
+    await screen.findByRole("button", { name: `Connected account ${address}` });
+    expect(latest.wallet?.name).toBe("Fake");
+    expect(methods.filter((method) => method === "eth_requestAccounts")).toHaveLength(1);
+    second.unmount();
+
+    isAllowed = false;
+    render(<App />);
+    await waitFor(() => expect(localStorage.getItem("jabat.connection")).toBeNull());
+    expect(latest.status).toBe("disconnected");
     uninstall();
   });
 

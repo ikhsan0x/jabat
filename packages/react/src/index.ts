@@ -6,4 +6,5 @@ export {
   type UseJabatResult,
   useJabat,
 } from "./provider.tsx";
+export type { SessionStorage } from "./storage.ts";
 export type { ConnectionState, JabatConfig, JabatState } from "./store.ts";

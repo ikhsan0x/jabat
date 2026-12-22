@@ -1,18 +1,64 @@
-import { createPairing, JabatError, openPairing, WebSocketTransport } from "@jabat/core";
+import {
+  type AppSession,
+  type ConnectTransport,
+  createPairing,
+  openPairing,
+  type RequestHandler,
+  resumeAppSession,
+  type WalletSession,
+  WebSocketTransport,
+} from "@jabat/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebSocket as RawSocket } from "ws";
 import { type Relay, startRelay } from "../src/index.ts";
 
 const topic = "a".repeat(64);
 const account = "eip155:1:0x1111111111111111111111111111111111111111";
+const request = { chainId: "eip155:1", method: "personal_sign", params: ["0x00"] };
 
 let relay: Relay;
 
 beforeEach(async () => {
-  relay = await startRelay({ port: 0, maxPayloadBytes: 4096, maxTopicsPerClient: 2 });
+  relay = await startRelay({
+    port: 0,
+    maxPayloadBytes: 4096,
+    maxTopicsPerClient: 2,
+    maxStoredPerTopic: 3,
+  });
 });
 
 afterEach(() => relay.close());
+
+/** Connects to the relay, and can cut every connection it made. */
+function cuttable(): { connect: ConnectTransport; cut: () => void } {
+  const transports: WebSocketTransport[] = [];
+  return {
+    connect: async (url) => {
+      const transport = await WebSocketTransport.connect(url);
+      transports.push(transport);
+      return transport;
+    },
+    cut: () => {
+      for (const transport of transports.splice(0)) transport.close();
+    },
+  };
+}
+
+async function connect(
+  onRequest: RequestHandler,
+  app: ConnectTransport = WebSocketTransport.connect,
+  wallet: ConnectTransport = WebSocketTransport.connect,
+): Promise<{ app: AppSession; wallet: WalletSession }> {
+  const pairing = await createPairing({
+    relayUrl: relay.url,
+    metadata: { name: "Example", url: "https://app.example" },
+    chains: ["eip155:1"],
+    connectTransport: app,
+  });
+  const proposal = await openPairing(pairing.uri, { connectTransport: wallet });
+  const session = await proposal.approve({ accounts: [account], onRequest });
+  return { app: await pairing.approval, wallet: session };
+}
 
 /** Sends raw data, as a misbehaving client could, and returns the relay's first answer. */
 async function sendRaw(data: string | Buffer): Promise<unknown> {
@@ -29,107 +75,131 @@ async function sendRaw(data: string | Buffer): Promise<unknown> {
   }
 }
 
-describe("a pairing over a real relay", () => {
+describe("a session over a real relay", () => {
   it("connects, signs and disconnects", async () => {
-    const pairing = await createPairing({
-      relayUrl: relay.url,
-      metadata: { name: "Example", url: "https://app.example" },
-      chains: ["eip155:1"],
-    });
-    const proposal = await openPairing(pairing.uri);
-    const wallet = await proposal.approve({
-      accounts: [account],
-      onRequest: ({ method }) => `${method} done`,
-    });
-    const app = await pairing.approval;
+    const { app, wallet } = await connect(({ method }) => `${method} done`);
     const onDisconnect = vi.fn();
     app.onDisconnect(onDisconnect);
-    await expect(
-      app.request({ chainId: "eip155:1", method: "personal_sign", params: ["0x00"] }),
-    ).resolves.toBe("personal_sign done");
+    await expect(app.request(request)).resolves.toBe("personal_sign done");
     await wallet.disconnect();
     await vi.waitFor(() => expect(onDisconnect).toHaveBeenCalledOnce());
   });
 
-  it("reports a wallet that vanished without saying goodbye", async () => {
-    const pairing = await createPairing({
-      relayUrl: relay.url,
-      metadata: { name: "Example", url: "https://app.example" },
-      chains: ["eip155:1"],
-    });
-    let walletTransport: WebSocketTransport | undefined;
-    const proposal = await openPairing(pairing.uri, {
-      connectTransport: async (url) => {
-        walletTransport = await WebSocketTransport.connect(url);
-        return walletTransport;
-      },
-    });
-    await proposal.approve({ accounts: [account], onRequest: () => null });
-    const app = await pairing.approval;
-    const onDisconnect = vi.fn();
-    app.onDisconnect(onDisconnect);
-    walletTransport?.close();
-    await expect(app.request({ chainId: "eip155:1", method: "any" })).rejects.toBeInstanceOf(
-      JabatError,
+  it("survives both connections being cut while the user decides", async () => {
+    const browser = cuttable();
+    const phone = cuttable();
+    let decide: (answer: string) => void = () => {};
+    const onRequest = vi.fn(
+      () =>
+        new Promise<string>((resolve) => {
+          decide = resolve;
+        }),
     );
-    await vi.waitFor(() => expect(onDisconnect).toHaveBeenCalledOnce());
+    const { app } = await connect(onRequest, browser.connect, phone.connect);
+    const answer = app.request(request);
+    await vi.waitFor(() => expect(onRequest).toHaveBeenCalledOnce());
+    browser.cut();
+    phone.cut();
+    decide("signed");
+    await expect(answer).resolves.toBe("signed");
+    expect(onRequest).toHaveBeenCalledOnce();
+    await app.disconnect();
   });
 
-  it("keeps the session when a wallet that scanned the URI too late leaves", async () => {
-    const pairing = await createPairing({
-      relayUrl: relay.url,
-      metadata: { name: "Example", url: "https://app.example" },
-      chains: ["eip155:1"],
-    });
-    const proposal = await openPairing(pairing.uri);
-    await proposal.approve({ accounts: [account], onRequest: () => "still here" });
-    const app = await pairing.approval;
-    await expect(openPairing(pairing.uri, { timeoutMs: 20 })).rejects.toMatchObject({
-      code: "timeout",
-    });
-    await expect(app.request({ chainId: "eip155:1", method: "any" })).resolves.toBe("still here");
+  it("survives a restart of the relay", async () => {
+    const { app } = await connect(() => "signed");
+    const port = Number(new URL(relay.url.replace("ws:", "http:")).port);
+    await relay.close();
+    const answer = app.request(request);
+    relay = await startRelay({ port });
+    await expect(answer).resolves.toBe("signed");
     await app.disconnect();
+  });
+
+  it("tells an app that was closed that the wallet disconnected", async () => {
+    const { app, wallet } = await connect(() => null);
+    const saved = app.save();
+    app.close();
+    await wallet.disconnect();
+    const onDisconnect = vi.fn();
+    resumeAppSession(saved).onDisconnect(onDisconnect);
+    await vi.waitFor(() => expect(onDisconnect).toHaveBeenCalledOnce());
   });
 });
 
 describe("relay", () => {
-  it("forwards only to other subscribers of the same topic", async () => {
-    const [a, b, outsider] = await Promise.all(
-      Array.from({ length: 3 }, () => WebSocketTransport.connect(relay.url)),
-    );
-    if (!a || !b || !outsider) throw new Error("Could not connect");
+  const open = () => WebSocketTransport.connect(relay.url);
+
+  it("keeps a message until a subscriber confirms it", async () => {
+    const sender = await open();
+    await sender.publish(topic, "x", 60);
+
     const received: string[] = [];
-    const record = (name: string) => ({
-      onMessage: (payload: string) => received.push(`${name}:${payload}`),
-      onPeerLeft: () => received.push(`${name} is alone`),
+    const careless = await open();
+    await careless.subscribe(topic, (payload) => received.push(`careless ${payload}`));
+    // What was waiting has arrived by the time the subscription is acknowledged.
+    expect(received).toEqual(["careless x"]);
+    careless.close();
+
+    const careful = await open();
+    await careful.subscribe(topic, (payload, confirm) => {
+      received.push(`careful ${payload}`);
+      confirm();
     });
-    await a.subscribe(topic, record("a"));
-    await expect(a.publish(topic, "x")).rejects.toMatchObject({ code: "peer_offline" });
-    await b.subscribe(topic, record("b"));
-    await outsider.subscribe("b".repeat(64), record("outsider"));
-    await a.publish(topic, "x");
-    await vi.waitFor(() => expect(received).toEqual(["b:x"]));
-    await expect(outsider.publish(topic, "x")).rejects.toThrow("not_subscribed");
-    a.close();
-    await vi.waitFor(() => expect(received).toEqual(["b:x", "b is alone"]));
-    for (const transport of [b, outsider]) transport.close();
+    await careful.ping();
+    const late = await open();
+    await late.subscribe(topic, (payload) => received.push(`late ${payload}`));
+    expect(received).toEqual(["careless x", "careful x"]);
+    for (const transport of [sender, careful, late]) transport.close();
   });
 
-  it("limits the topics of one client", async () => {
-    const client = await WebSocketTransport.connect(relay.url);
-    const ignore = { onMessage: () => {}, onPeerLeft: () => {} };
-    await client.subscribe("1".repeat(64), ignore);
-    await client.subscribe("2".repeat(64), ignore);
-    await expect(client.subscribe("3".repeat(64), ignore)).rejects.toThrow("too_many_topics");
-    await expect(client.subscribe("1".repeat(64), ignore)).resolves.toBeUndefined();
+  it("delivers only to subscribers of the topic", async () => {
+    const [sender, subscriber, outsider] = [await open(), await open(), await open()];
+    const received: string[] = [];
+    await subscriber.subscribe(topic, (payload) => received.push(payload));
+    await outsider.subscribe("b".repeat(64), () => received.push("outsider"));
+    await sender.publish(topic, "x", 60);
+    await vi.waitFor(() => expect(received).toEqual(["x"]));
+    for (const transport of [sender, subscriber, outsider]) transport.close();
+  });
+
+  it("does not let strangers remove messages", async () => {
+    const [sender, stranger] = [await open(), new RawSocket(relay.url)];
+    await sender.publish(topic, "x", 60);
+    await new Promise((resolve) => stranger.on("open", resolve));
+    for (let message = 0; message < 5; message++) {
+      stranger.send(JSON.stringify({ type: "received", topic, message }));
+    }
+    stranger.send(JSON.stringify({ type: "ping", id: 0 }));
+    await new Promise((resolve) => stranger.on("message", resolve));
+    const onMessage = vi.fn();
+    await sender.subscribe(topic, onMessage);
+    expect(onMessage).toHaveBeenCalledOnce();
+    sender.close();
+    stranger.terminate();
+  });
+
+  it("limits topics, and messages that nobody picks up", async () => {
+    const client = await open();
+    await client.subscribe("1".repeat(64), () => {});
+    await client.subscribe("2".repeat(64), () => {});
+    await expect(client.subscribe("3".repeat(64), () => {})).rejects.toThrow("too_many_topics");
+    await expect(client.subscribe("1".repeat(64), () => {})).resolves.toBeUndefined();
+    for (let count = 0; count < 3; count++) await client.publish(topic, "x", 60);
+    await expect(client.publish(topic, "x", 60)).rejects.toThrow("mailbox_full");
     client.close();
   });
 
   it("refuses malformed frames and closes on oversized ones", async () => {
     const refusal = { type: "error", id: null, code: "invalid_frame" };
-    for (const data of ["nonsense", "[]", '{"type":"subscribe","id":1,"topic":"x"}']) {
-      await expect(sendRaw(data)).resolves.toEqual(refusal);
-    }
+    const malformed = [
+      "nonsense",
+      "[]",
+      '{"type":"subscribe","id":1,"topic":"x"}',
+      JSON.stringify({ type: "publish", id: 1, topic, payload: "x" }),
+      JSON.stringify({ type: "publish", id: 1, topic, payload: "x", ttl: 0 }),
+    ];
+    for (const data of malformed) await expect(sendRaw(data)).resolves.toEqual(refusal);
     await expect(sendRaw(Buffer.from([1, 2, 3]))).resolves.toEqual(refusal);
     await expect(sendRaw("x".repeat(5000))).resolves.toEqual({ closed: 1009 });
   });

@@ -1,0 +1,73 @@
+import { isRecord, parseJsonObject } from "@jabat/core/protocol";
+
+/** Where the session is kept between visits. `localStorage` and `sessionStorage` both fit. */
+export type SessionStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+/** How to get back to a wallet. */
+export type SavedConnection =
+  /** A session from `AppSession.save`. */
+  | { readonly kind: "relay"; readonly session: string }
+  /** An extension, which remembers the permission itself. */
+  | { readonly kind: "extension"; readonly rdns: string };
+
+const KEY = "jabat.connection";
+
+/** Remembers the connection. Storage that is missing, full or blocked is treated as empty. */
+export class ConnectionMemory {
+  readonly #storage: SessionStorage | null;
+
+  constructor(storage: SessionStorage | null | undefined) {
+    this.#storage = storage === undefined ? defaultStorage() : storage;
+  }
+
+  read(): SavedConnection | null {
+    try {
+      const value = parseJsonObject(this.#storage?.getItem(KEY) ?? "");
+      if (!isRecord(value)) return null;
+      const { kind, session, rdns } = value;
+      if (kind === "relay" && typeof session === "string") return { kind, session };
+      if (kind === "extension" && typeof rdns === "string") return { kind, rdns };
+    } catch {
+      // Reading can throw when the browser blocks storage.
+    }
+    return null;
+  }
+
+  write(connection: SavedConnection): void {
+    try {
+      this.#storage?.setItem(KEY, JSON.stringify(connection));
+    } catch {
+      // The connection still works, but will not survive a reload.
+    }
+  }
+
+  clear(): void {
+    try {
+      this.#storage?.removeItem(KEY);
+    } catch {
+      // Nothing was stored in the first place.
+    }
+  }
+
+  /** Calls the handler when another tab changes the connection. Returns a function to stop. */
+  watch(onChange: () => void): () => void {
+    const handleStorage = (event: StorageEvent): void => {
+      // The key is null when the whole storage was cleared.
+      if (event.storageArea === this.#storage && (event.key === KEY || event.key === null)) {
+        onChange();
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }
+}
+
+function defaultStorage(): SessionStorage | null {
+  // Some servers have a `localStorage` too, but it would be shared by all visitors.
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}

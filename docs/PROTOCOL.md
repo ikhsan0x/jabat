@@ -2,137 +2,180 @@
 
 Status: experimental. It can change without notice until the first stable release.
 
-An **app** and a **wallet** exchange encrypted messages through a **relay**. The relay forwards
-them by topic and cannot read them. All text is UTF-8, all binary values are lowercase hex, and all
-messages are JSON objects. Receivers ignore fields they do not know.
+An **app** and a **wallet** exchange encrypted messages through a **relay**. The relay delivers them by
+topic and cannot read them. It keeps a message for a while when the receiver is away, because an app
+and a wallet on the same phone are rarely awake together.
+
+All text is UTF-8, all binary values are lowercase hex, and all messages are JSON objects. Receivers
+ignore fields and messages they do not know.
 
 ## Overview
 
 ```
 App                               Relay                              Wallet
- | subscribe(topic) ---------------> |                                  |
+ | proposal -----------------------> | (kept)                           |
  |                                   |                                  |
  | ============ pairing URI, by QR code or deep link =================> |
- |                                   | <--------------- subscribe(topic) |
- | <-------------------------------- | <--------- hello + its public key |
- | proposal -----------------------> | -------------------------------> |
- |                                   |                  the user decides |
- | <-------------------------------- | <--------------- approve / reject |
+ |                                   | -------------------- proposal -> |
+ |                                   |                 the user decides |
+ | <--------------------------------- <--------------- approve / reject |
+ |                                                                      |
+ | ===== both derive the session, and leave the topics of the pairing = |
+ |                                                                      |
+ | ready --------------------------> | -------------------------------> |
  | request ------------------------> | -------------------------------> |
- | <-------------------------------- | <----------------- result / error |
+ | <--------------------------------- <----------------- result / error |
 ```
+
+A **pairing** happens once and takes minutes. A **session** lasts for days and survives lost
+connections and restarts of either side.
 
 ## Pairing URI
 
 ```
-jabat:<topic>@1?relay=<url>&key=<public key>
+jabat:<secret>@1?relay=<url>
 ```
 
-- `topic`: 32 random bytes.
+- `secret`: 32 random bytes, new for every pairing.
 - `1`: the protocol version. Refuse any other.
 - `relay`: the percent-encoded relay URL. It must use `wss:`. `ws:` is allowed only for
   `localhost`, `127.0.0.1` and `[::1]`.
-- `key`: the app's X25519 public key.
 
-The app creates a new topic and key pair for every pairing. **The URI is a secret**: whoever sees it
-first can take the wallet's place.
+**The URI is a secret** until the pairing is over: whoever sees it can answer in the wallet's place.
+Afterwards it is useless.
 
 ## Keys
 
-The wallet creates a new X25519 key pair for every pairing. Both sides then compute:
+Each side of a pairing or a session has an inbox, which is a topic at the relay, and each direction has
+its own key. All four values come from one secret:
+
+```
+output = HKDF-SHA256(ikm = secret, salt = empty, info, length = 128)
+
+app inbox         = output[0..32]
+wallet inbox      = output[32..64]
+app-to-wallet key = output[64..96]
+wallet-to-app key = output[96..128]
+```
+
+For a pairing, `secret` is the one in the URI and `info` is `jabat/1 pairing`. For a session, `info` is
+`jabat/1 link` and `secret` comes from an X25519 exchange. Both sides create a new key pair for every
+pairing, and send the public keys in `proposal` and `approve`:
 
 ```
 shared = X25519(own secret key, peer public key)
-output = HKDF-SHA256(
+session secret = HKDF-SHA256(
   ikm  = shared,
-  salt = topic (32 bytes),
-  info = "jabat/1 channel" || app public key || wallet public key,
-  length = 64
+  salt = secret of the pairing,
+  info = "jabat/1 session" || app public key || wallet public key,
+  length = 32
 )
-app-to-wallet key = output[0..32]
-wallet-to-app key = output[32..64]
 ```
 
 Refuse a peer public key that makes `shared` all zeros.
 
-## Envelopes
+## Encryption
 
-Each payload that goes through the relay is an envelope:
+A message travels as hex text of `nonce || ciphertext`, from XChaCha20-Poly1305 with a random 24-byte
+nonce and the key of its direction. The associated data is the text `jabat/1|<topic>`, where the topic is
+the inbox it is sent to, in hex.
 
-```json
-{ "seq": 0, "box": "<hex>", "key": "<hex>" }
-```
+Drop anything that does not decrypt, without an answer. The relay, or anyone who knows a topic, can send
+garbage.
 
-- `seq`: starts at 0 for each direction and grows by one with each message.
-- `box`: `nonce || ciphertext`, from XChaCha20-Poly1305 with a random 24-byte nonce and the key of
-  this direction. The associated data is the text `jabat/1|<topic>|<seq>`.
-- `key`: the wallet's public key. Present only in its first message.
+## Messages of a pairing
 
-A receiver drops an envelope, without an answer, when it does not decrypt or when its `seq` is not
-greater than that of the last envelope that did. Dropping is silent because the relay, or anyone who
-knows the topic, can send garbage.
-
-## Messages
-
-The decrypted content of a box. Chains are
-[CAIP-2](https://chainagnostic.org/CAIPs/caip-2) ids and accounts are
+Chains are [CAIP-2](https://chainagnostic.org/CAIPs/caip-2) ids and accounts are
 [CAIP-10](https://chainagnostic.org/CAIPs/caip-10) ids.
 
-| `type`       | From   | Other fields                                                            |
-| ------------ | ------ | ----------------------------------------------------------------------- |
-| `hello`      | wallet |                                                                         |
-| `proposal`   | app    | `metadata` (`name`, `url`, optional `description` and `icon`), `chains` |
-| `approve`    | wallet | `accounts`, at least one, all on proposed chains                        |
-| `reject`     | wallet |                                                                         |
-| `request`    | app    | `id`, `chainId`, `method`, optional `params`                            |
-| `result`     | wallet | `id`, `result`                                                          |
-| `error`      | wallet | `id`, `code`, `message`                                                 |
-| `disconnect` | either |                                                                         |
+| `type`     | From   | Other fields                                                                          |
+| ---------- | ------ | ------------------------------------------------------------------------------------- |
+| `proposal` | app    | `publicKey`, `metadata` (`name`, `url`, optional `description` and `icon`), `chains`  |
+| `cancel`   | app    |                                                                                       |
+| `approve`  | wallet | `publicKey`, `accounts` (at least one, all on proposed chains), `lifetime` in seconds |
+| `reject`   | wallet |                                                                                       |
 
-- The app accepts the first valid `hello` for a topic and ignores later ones.
-- `id` is an integer that is unique among the app's requests. Answers can arrive in any order.
+- The app sends its `proposal` before it shows the URI. A wallet that finds no proposal in its inbox, or
+  also finds a `cancel`, treats the URI as expired.
+- The wallet confirms the proposal to the relay only after the user has decided, so that the URI can be
+  opened again until then.
+- The app takes the first `approve` or `reject`, and then sends `cancel`. That dismisses any other wallet
+  that has the proposal open.
+
+## Messages of a session
+
+| `type`       | From   | Other fields                                 |
+| ------------ | ------ | -------------------------------------------- |
+| `ready`      | app    |                                              |
+| `request`    | app    | `id`, `chainId`, `method`, optional `params` |
+| `result`     | wallet | `id`, `result`                               |
+| `error`      | wallet | `id`, `code`, `message`                      |
+| `disconnect` | either |                                              |
+
+- The app sends `ready` once, when it gets the approval. A wallet that hears nothing from the app for 24
+  hours after approving forgets the session.
+- `id` is 16 random bytes. Answers can arrive in any order.
+- **The wallet must handle each `id` once**, for as long as the session lasts and across restarts. The
+  same request can arrive again after a lost connection, or because a hostile relay repeats it. Store the
+  id before showing the request to the user.
 - The wallet answers a request for a chain it did not approve with error 4100, and one that the user
   declined with 4001.
-- After `reject` or `disconnect`, both sides close their connection.
+- Several pages of the app can use the same session. A page ignores answers to requests it did not make,
+  and does not confirm them.
+- A session ends with `disconnect` from either side, or after `lifetime` seconds, counted by each side
+  from the approval. The lifetime is seven days at most. The app ignores anything longer.
 
 ## Relay frames
 
-Clients talk to the relay in WebSocket text frames.
+Clients talk to the relay in WebSocket text frames. `id` is chosen by the client and repeated in the
+answer.
 
-| Client sends                                      | Relay answers    |
-| ------------------------------------------------- | ---------------- |
-| `{ "type": "subscribe", "id", "topic" }`          | `ack` or `error` |
-| `{ "type": "publish", "id", "topic", "payload" }` | `ack` or `error` |
+| Client sends                                             | Relay answers                               |
+| -------------------------------------------------------- | ------------------------------------------- |
+| `{ "type": "subscribe", "id", "topic" }`                 | `ack`, after every message that was waiting |
+| `{ "type": "publish", "id", "topic", "payload", "ttl" }` | `ack`, once it has the message              |
+| `{ "type": "received", "topic", "message" }`             | Nothing. It forgets the message             |
+| `{ "type": "ping", "id" }`                               | `ack`                                       |
 
-| Relay sends                                 | When                                                      |
-| ------------------------------------------- | --------------------------------------------------------- |
-| `{ "type": "ack", "id" }`                   | The frame with this `id` was handled                      |
-| `{ "type": "error", "id", "code" }`         | It was refused. `id` is `null` if it could not be read    |
-| `{ "type": "message", "topic", "payload" }` | Another subscriber published                              |
-| `{ "type": "peer_left", "topic" }`          | The other subscribers are gone, and only this one remains |
+| Relay sends                                            | When                                                   |
+| ------------------------------------------------------ | ------------------------------------------------------ |
+| `{ "type": "ack", "id" }`                              | The frame with this `id` was handled                   |
+| `{ "type": "error", "id", "code" }`                    | It was refused. `id` is `null` if it could not be read |
+| `{ "type": "message", "topic", "message", "payload" }` | There is a message. `message` is its number            |
 
-Error codes: `invalid_frame`, `too_many_topics`, `not_subscribed` (publish before subscribe) and
-`peer_offline` (nobody else is subscribed). The relay stores nothing, so a message to an absent peer
-is lost.
+Error codes: `invalid_frame`, `too_many_topics` and `mailbox_full`.
 
-When its peer leaves, the remaining side ends the session.
+- The relay keeps a message until a subscriber of its topic confirms it with `received`, or until `ttl`
+  seconds have passed. `ttl` is 24 hours at most.
+- A message arrives **at least once**: it is delivered again to every new subscription until it is
+  confirmed.
+- A sender that loses its connection before the `ack` sends the message again.
+- `@jabat/core` uses the time the user has to answer as the `ttl` of a proposal or a request, five
+  minutes for answers, and 24 hours for `ready` and `disconnect`.
+
+A connection can look open long after the network is gone. Treat ten seconds without an `ack` as a lost
+connection, and send a `ping` when the app returns to the foreground.
 
 ## Security
 
-**Protected against a hostile relay:** reading, forging, changing, replaying, reordering or
-reflecting messages, and taking the place of either peer.
+**Protected against a hostile relay:** reading, forging or changing messages, returning them to their
+sender, showing a request to the user twice, and taking the place of either peer.
 
 **Not protected:**
 
-- **Phishing.** The proposal's `metadata` is whatever the app claims. A wallet must show it as
-  unverified. Anyone can also show their own QR code on a website that imitates another.
-- **A leaked URI.** See above.
-- **Metadata.** The relay sees IP addresses, topics, timing and message sizes.
-- **Availability.** The relay can drop messages or connections.
-- **A malicious URI's relay.** The wallet connects to the relay that the URI names, which reveals its
-  IP address to that server.
+- **Phishing.** The `metadata` is whatever the app claims. A wallet must show it as unverified. Anyone can
+  also show their own QR code on a website that imitates another.
+- **A URI that leaks during the pairing.** See above.
+- **A stolen session secret.** Both sides store it. Whoever has it can read the messages of that session,
+  also earlier ones they recorded, and can send requests. The user still has to approve each request. In a
+  browser, any script that runs in the app's page can read it.
+- **Traffic data.** The relay sees IP addresses, topics, timing and message sizes.
+- **Availability.** The relay can drop messages or connections. It keeps messages in memory only, so a
+  restart loses them.
+- **A malicious URI's relay.** The wallet connects to the relay that the URI names, which reveals its IP
+  address to that server.
 
 ## Test vectors
 
-[test-vectors.json](test-vectors.json) holds fixed keys, the values derived from them, and envelopes
-to decrypt in the listed order. The tests of `@jabat/core` check them too.
+[test-vectors.json](test-vectors.json) holds fixed secrets, the values derived from them, and messages to
+decrypt. The tests of `@jabat/core` check them too.

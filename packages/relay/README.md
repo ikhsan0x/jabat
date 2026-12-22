@@ -1,7 +1,8 @@
 # @jabat/relay
 
-Forwards encrypted [Jabat](../../README.md) messages between apps and wallets. It keeps no
-messages and writes no logs about its clients. Experimental and not audited.
+Delivers encrypted [Jabat](../../README.md) messages between apps and wallets. While the receiver is
+away, it keeps a message in memory for minutes, or for 24 hours at most. It cannot read messages, stores
+nothing on disk and writes no logs about its clients. Experimental and not audited.
 
 From a checkout of this repository, after `pnpm build`:
 
@@ -19,8 +20,11 @@ HOST=0.0.0.0 PORT=8787 node packages/relay/dist/cli.js
 ## Before you make it public
 
 - Put it behind a reverse proxy that terminates TLS. Clients refuse `ws://`, except on localhost.
-- Add rate limiting there. The relay limits frame size and topics per client, but not how often a
-  client connects or sends.
+- Add rate limiting there. The relay limits frame size, topics per client and the memory for waiting
+  messages, but not how often a client connects or sends. Someone who fills that memory can keep others
+  from pairing.
+- Expect a restart to lose waiting messages. Sessions survive it, and open requests are sent again only if
+  the relay had not accepted them yet.
 - Run a single instance. Relays do not share topics, so both peers must reach the same process.
 
 `startRelay` offers the same server, and its limits, from code.

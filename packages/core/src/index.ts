@@ -3,6 +3,8 @@ export {
   type CreatePairingOptions,
   createPairing,
   type Pairing,
+  type ResumeAppSessionOptions,
+  resumeAppSession,
 } from "./app.ts";
 export { JabatError, type JabatErrorCode, RpcError, RpcErrorCode } from "./errors.ts";
 export {
@@ -16,7 +18,7 @@ export type { AppMetadata } from "./messages.ts";
 export type { RequestOptions, Session, WalletRequest } from "./session.ts";
 export {
   type ConnectTransport,
-  type TopicHandlers,
+  type PayloadHandler,
   type Transport,
   WebSocketTransport,
 } from "./transport.ts";
@@ -27,5 +29,8 @@ export {
   openPairing,
   type Proposal,
   type RequestHandler,
+  type ResumeWalletSessionOptions,
+  resumeWalletSession,
   type WalletSession,
+  type WalletSessionOptions,
 } from "./wallet.ts";

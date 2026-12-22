@@ -26,6 +26,20 @@ const signature = await session.request({
 `watchInjectedWallets` and `connectInjected` open the same kind of session with a browser
 extension wallet.
 
+The session ends when either side disconnects, or after seven days. A lost connection does not end it. To
+keep it across reloads, store what `session.save()` returns and pass it to `resumeAppSession` later:
+
+```ts
+import { resumeAppSession } from "@jabat/core";
+
+localStorage.setItem("session", session.save());
+// After a reload:
+const resumed = resumeAppSession(localStorage.getItem("session") ?? "");
+```
+
+What `save()` returns contains the key of the session. A script that can read it can send requests to the
+wallet, which the user still has to approve.
+
 ## In a wallet
 
 See [docs/WALLETS.md](../../docs/WALLETS.md).

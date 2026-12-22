@@ -14,7 +14,7 @@ Jabat is experimental and not audited. Do not ship it to users with real funds y
 ## With `@jabat/core`
 
 ```ts
-import { openPairing, RpcError, RpcErrorCode } from "@jabat/core";
+import { openPairing, RpcError, RpcErrorCode, type WalletRequest } from "@jabat/core";
 
 // 1. The user scanned a QR code or followed a jabat: link.
 const proposal = await openPairing(uri);
@@ -27,9 +27,8 @@ if (!isApproved) {
 }
 
 // 3. Share accounts, and answer requests from then on.
-const session = await proposal.approve({
-  accounts: ["eip155:1:0x1111111111111111111111111111111111111111"],
-  onRequest: async ({ chainId, method, params }) => {
+const options = {
+  onRequest: async ({ chainId, method, params }: WalletRequest) => {
     if (method !== "personal_sign") {
       throw new RpcError(4200, `Unsupported method: ${method}`);
     }
@@ -38,10 +37,45 @@ const session = await proposal.approve({
     }
     return sign(chainId, params);
   },
+  // Called at once, and again whenever there is something new to store.
+  onChange: (saved: string) => secureStorage.set("jabat-session", saved),
+};
+const session = await proposal.approve({
+  accounts: ["eip155:1:0x1111111111111111111111111111111111111111"],
+  ...options,
 });
 
-session.onDisconnect(() => showDisconnected());
+// 4. Forget it when it is over. A lost connection does not count.
+session.onDisconnect(() => secureStorage.delete("jabat-session"));
 ```
+
+After `approve`, tell the user to go back to the app if it is on the same phone.
+
+## Coming back to a session
+
+A session lasts up to seven days. Pick it up again whenever your wallet starts:
+
+```ts
+import { JabatError, resumeWalletSession } from "@jabat/core";
+
+const saved = await secureStorage.get("jabat-session");
+if (saved) {
+  try {
+    const session = resumeWalletSession(saved, options);
+    session.onDisconnect(() => secureStorage.delete("jabat-session"));
+  } catch (error) {
+    // Too old, or damaged.
+    if (error instanceof JabatError) await secureStorage.delete("jabat-session");
+    else throw error;
+  }
+}
+```
+
+- **On a phone**, call `session.reconnect()` when your app returns to the foreground. The system cuts its
+  connection in the background, and requests made in the meantime wait at the relay for up to five minutes.
+- **Resume a session once at a time.** Two running copies would both show each request.
+- **Keep what `onChange` gives you up to date.** It lists the requests that the user has already seen. With
+  an old copy, a request could appear a second time.
 
 [The demo wallet](../examples/react-app/src/wallet.tsx) is a complete example.
 
@@ -53,9 +87,12 @@ session.onDisconnect(() => showDisconnected());
 - **List the methods you support** and refuse all others with code 4200.
 - **Check `params` yourself.** Jabat checks the envelope, not the content of a request. In particular,
   check that the address in it is one you shared.
-- **Never log the pairing URI.** It is a secret.
+- **Never log the pairing URI or a saved session.** Both contain secrets. Store sessions where you keep
+  other secrets, such as the Keychain or the Keystore, and not in plain files.
 
 ## Known limits
 
-The session ends when either side loses its connection. Mobile systems cut connections of apps in the
-background, so a mobile wallet has to stay open until the user is done. Resuming sessions is planned.
+- There are no push notifications. A wallet that is closed learns of a request when the user opens it.
+- A request that was on screen when the wallet was closed does not come back, so that nothing can be signed
+  twice by accident. The app reports a timeout, and the user can start again.
+- Not tested on iOS or Android yet.

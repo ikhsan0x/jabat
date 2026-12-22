@@ -7,18 +7,23 @@
 /** Sent by a client to a relay. */
 export type ClientFrame =
   | { type: "subscribe"; id: number; topic: string }
-  | { type: "publish"; id: number; topic: string; payload: string };
+  /** `ttl` is how many seconds the relay keeps the payload for a subscriber that is away. */
+  | { type: "publish"; id: number; topic: string; payload: string; ttl: number }
+  /** Tells the relay that a message was handled, so that it can forget it. */
+  | { type: "received"; topic: string; message: number }
+  | { type: "ping"; id: number };
 
-export type RelayErrorCode =
-  "invalid_frame" | "too_many_topics" | "not_subscribed" | "peer_offline";
+export type RelayErrorCode = "invalid_frame" | "too_many_topics" | "mailbox_full";
 
 /** Sent by a relay to a client. */
 export type RelayFrame =
+  /** The frame with this id was handled. Stored messages arrive before the ack of a subscribe. */
   | { type: "ack"; id: number }
-  | { type: "message"; topic: string; payload: string }
-  /** Every other subscriber of the topic is gone. */
-  | { type: "peer_left"; topic: string }
+  | { type: "message"; topic: string; message: number; payload: string }
   | { type: "error"; id: number | null; code: RelayErrorCode };
+
+/** The longest that a relay keeps a message. */
+export const MAX_TTL_SECONDS: number = 24 * 60 * 60;
 
 const TOPIC_PATTERN = /^[0-9a-f]{64}$/;
 
@@ -40,15 +45,22 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function isInteger(value: unknown): value is number {
+  return Number.isSafeInteger(value);
+}
+
 /** Parses an untrusted frame received by a relay. */
 export function parseClientFrame(raw: string): ClientFrame | null {
   const frame = parseJsonObject(raw);
   if (!frame) return null;
-  const { type, id, topic, payload } = frame;
-  if (!Number.isSafeInteger(id) || !isTopic(topic)) return null;
-  if (type === "subscribe") return { type, id: id as number, topic };
-  if (type === "publish" && typeof payload === "string") {
-    return { type, id: id as number, topic, payload };
+  const { type, id, topic, payload, ttl, message } = frame;
+  if (type === "ping") return isInteger(id) ? { type, id } : null;
+  if (!isTopic(topic)) return null;
+  if (type === "received") return isInteger(message) ? { type, topic, message } : null;
+  if (!isInteger(id)) return null;
+  if (type === "subscribe") return { type, id, topic };
+  if (type === "publish" && typeof payload === "string" && isInteger(ttl) && ttl > 0) {
+    return { type, id, topic, payload, ttl: Math.min(ttl, MAX_TTL_SECONDS) };
   }
   return null;
 }
@@ -57,18 +69,13 @@ export function parseClientFrame(raw: string): ClientFrame | null {
 export function parseRelayFrame(raw: string): RelayFrame | null {
   const frame = parseJsonObject(raw);
   if (!frame) return null;
-  const { type, id, topic, payload, code } = frame;
-  if (type === "ack" && Number.isSafeInteger(id)) return { type, id: id as number };
-  if (type === "message" && isTopic(topic) && typeof payload === "string") {
-    return { type, topic, payload };
+  const { type, id, topic, message, payload, code } = frame;
+  if (type === "ack" && isInteger(id)) return { type, id };
+  if (type === "message" && isTopic(topic) && isInteger(message) && typeof payload === "string") {
+    return { type, topic, message, payload };
   }
-  if (type === "peer_left" && isTopic(topic)) return { type, topic };
   if (type === "error" && typeof code === "string") {
-    return {
-      type,
-      id: Number.isSafeInteger(id) ? (id as number) : null,
-      code: code as RelayErrorCode,
-    };
+    return { type, id: isInteger(id) ? id : null, code: code as RelayErrorCode };
   }
   return null;
 }

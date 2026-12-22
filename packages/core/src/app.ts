@@ -1,14 +1,35 @@
-import { SecureChannel } from "./channel.ts";
-import { Connection } from "./connection.ts";
-import { generateKeyPair, randomTopic } from "./crypto.ts";
+import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
+import {
+  derivePairingKeys,
+  deriveSessionSecret,
+  generateKeyPair,
+  randomId,
+  randomSecret,
+} from "./crypto.ts";
 import { JabatError, type JabatErrorCode, RpcError } from "./errors.ts";
-import { type AppMetadata, chainOf, isChainId, type PeerMessage } from "./messages.ts";
+import { Link } from "./link.ts";
+import {
+  type AppMetadata,
+  chainOf,
+  isChainId,
+  type PairingMessage,
+  parsePairingMessage,
+  type SessionMessage,
+} from "./messages.ts";
+import { MAX_TTL_SECONDS } from "./protocol.ts";
+import {
+  MAX_LIFETIME_SECONDS,
+  parseAppRecord,
+  type SessionRecord,
+  serializeRecord,
+} from "./saved-session.ts";
 import {
   DEFAULT_REQUEST_TIMEOUT_MS,
   type RequestOptions,
   type Session,
   type WalletRequest,
 } from "./session.ts";
+import { SessionLink } from "./session-link.ts";
 import { type ConnectTransport, WebSocketTransport } from "./transport.ts";
 import { assertRelayUrl, formatPairingUri } from "./uri.ts";
 
@@ -44,11 +65,10 @@ export async function createPairing(options: CreatePairingOptions): Promise<Pair
   }
 
   const own = generateKeyPair();
-  const topic = randomTopic();
-  const transport = await connectTransport(relayUrl);
+  const secret = randomSecret();
+  const ttl = Math.ceil(timeoutMs / 1000);
 
-  let connection: Connection | undefined;
-  let settled = false;
+  let isSettled = false;
   let resolveApproval: (session: AppSession) => void;
   let rejectApproval: (error: JabatError) => void;
   const approval = new Promise<AppSession>((resolve, reject) => {
@@ -58,91 +78,141 @@ export async function createPairing(options: CreatePairingOptions): Promise<Pair
   // Callers that only use `cancel` must not trigger an unhandled rejection.
   approval.catch(() => {});
 
-  const fail = (code: JabatErrorCode, message: string): void => {
-    if (settled) return;
-    settled = true;
+  /** The first decision counts. Any other wallet that has the URI open learns that it is over. */
+  const settle = (outcome: () => void): void => {
+    if (isSettled) return;
+    isSettled = true;
     clearTimeout(timer);
-    rejectApproval(new JabatError(code, message));
-    if (connection) void connection.end();
-    else transport.close();
+    outcome();
+    void link.end({ type: "cancel" } satisfies PairingMessage, ttl);
   };
-  const timer = setTimeout(() => fail("timeout", "The wallet did not answer in time"), timeoutMs);
-  transport.onClose(() => fail("disconnected", "Relay connection closed"));
+  const fail = (code: JabatErrorCode, message: string): void => {
+    settle(() => rejectApproval(new JabatError(code, message)));
+  };
 
-  const handleAnswer = (message: PeerMessage): void => {
-    if (settled || !connection) return;
-    if (message.type === "reject") {
+  const handleAnswer = (value: unknown, confirm: () => void): void => {
+    const answer = parsePairingMessage(value);
+    if (answer?.type === "reject") {
+      confirm();
       fail("rejected", "The wallet rejected the connection");
-    } else if (message.type === "approve") {
-      if (!message.accounts.every((account) => chains.includes(chainOf(account) ?? ""))) {
+    } else if (answer?.type === "approve") {
+      confirm();
+      const { accounts, lifetime } = answer;
+      if (!accounts.every((account) => chains.includes(chainOf(account) ?? ""))) {
         fail("protocol_error", "The wallet approved accounts on chains that were not requested");
         return;
       }
-      settled = true;
-      clearTimeout(timer);
-      resolveApproval(new AppSession(connection, message.accounts));
+      let sessionSecret: Uint8Array;
+      try {
+        sessionSecret = deriveSessionSecret("app", own, hexToBytes(answer.publicKey), secret);
+      } catch {
+        fail("protocol_error", "The wallet sent an invalid key");
+        return;
+      }
+      settle(() => {
+        const expiresAt = Date.now() + Math.min(lifetime, MAX_LIFETIME_SECONDS) * 1000;
+        const record = { relayUrl, secret: sessionSecret, accounts, expiresAt };
+        const session = new AppSession(record, connectTransport);
+        session.announce();
+        resolveApproval(session);
+      });
     }
   };
 
+  const link = await Link.open({
+    relayUrl,
+    keys: derivePairingKeys("app", secret),
+    connectTransport,
+    onMessage: handleAnswer,
+  });
+  const timer = setTimeout(() => fail("timeout", "The wallet did not answer in time"), timeoutMs);
   try {
-    await transport.subscribe(topic, {
-      onMessage: (payload) => {
-        if (connection) {
-          connection.receive(payload);
-          return;
-        }
-        // The first valid hello wins. Everything else is noise from the relay.
-        const channel = SecureChannel.accept(payload, own, topic);
-        if (!channel || settled) return;
-        connection = new Connection(transport, channel, topic);
-        connection.onMessage = handleAnswer;
-        connection.onClose(() => fail("disconnected", "The wallet disconnected"));
-        connection.send({ type: "proposal", metadata, chains }).catch(() => {
-          fail("disconnected", "The wallet disconnected");
-        });
-      },
-      onPeerLeft: () => connection?.abandon(),
-    });
+    // The relay has the proposal before anyone sees the URI. The wallet can then show it even if
+    // this page is suspended, as happens when both are on the same phone.
+    const publicKey = bytesToHex(own.publicKey);
+    await link.send(
+      { type: "proposal", publicKey, metadata, chains } satisfies PairingMessage,
+      ttl,
+    );
   } catch (error) {
-    fail("relay_error", "Could not subscribe to the relay");
+    clearTimeout(timer);
+    link.close();
     throw error;
   }
 
   return {
-    uri: formatPairingUri({ topic, relayUrl, appPublicKey: own.publicKey }),
+    uri: formatPairingUri({ relayUrl, secret }),
     approval,
     cancel: () => fail("cancelled", "The pairing was cancelled"),
   };
 }
 
+export interface ResumeAppSessionOptions {
+  readonly connectTransport?: ConnectTransport;
+}
+
+/**
+ * Picks up a session that {@link AppSession.save} returned earlier.
+ *
+ * Returns at once and connects in the background. Throws a {@link JabatError} with the code
+ * `expired` when the session is too old. Several pages can use the same session at a time.
+ */
+export function resumeAppSession(saved: string, options: ResumeAppSessionOptions = {}): AppSession {
+  const { connectTransport = WebSocketTransport.connect } = options;
+  return new AppSession(parseAppRecord(saved), connectTransport);
+}
+
 interface PendingRequest {
   resolve(result: unknown): void;
-  reject(error: Error): void;
+  reject(error: unknown): void;
 }
 
 /** A session with a wallet that was paired through a relay. */
 export class AppSession implements Session {
   readonly accounts: readonly string[];
-  readonly #connection: Connection;
-  readonly #pending = new Map<number, PendingRequest>();
-  #nextId = 0;
+  /** When the session ends by itself, in milliseconds since 1970. */
+  readonly expiresAt: number;
+  readonly #record: SessionRecord;
+  readonly #link: SessionLink;
+  readonly #pending = new Map<string, PendingRequest>();
 
   /** @internal */
-  constructor(connection: Connection, accounts: readonly string[]) {
-    this.accounts = accounts;
-    this.#connection = connection;
-    connection.onMessage = (message) => this.#receive(message);
-    connection.onClose(() => {
-      for (const request of [...this.#pending.values()]) {
-        request.reject(new JabatError("disconnected", "The session ended"));
-      }
+  constructor(record: SessionRecord, connectTransport: ConnectTransport) {
+    this.accounts = record.accounts;
+    this.expiresAt = record.expiresAt;
+    this.#record = record;
+    this.#link = new SessionLink({
+      role: "app",
+      record,
+      connectTransport,
+      onMessage: (message, confirm) => this.#receive(message, confirm),
     });
+    this.#link.onEnd(() => this.#abandonRequests());
   }
 
+  /**
+   * Returns the session as text, for {@link resumeAppSession}.
+   *
+   * It contains the session's secret key. Whoever has it can send requests to the wallet.
+   */
+  save(): string {
+    return serializeRecord("app", this.#record);
+  }
+
+  /** @internal Tells the wallet that the approval arrived. */
+  announce(): void {
+    this.#link.send({ type: "ready" }, MAX_TTL_SECONDS).catch(() => {});
+  }
+
+  /**
+   * Asks the wallet to do something and resolves with its answer.
+   *
+   * A wallet that is away gets the request when it comes back, if that is before the timeout.
+   */
   request(request: WalletRequest, options: RequestOptions = {}): Promise<unknown> {
     const { chainId, method, params } = request;
     const { timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS } = options;
-    const id = this.#nextId++;
+    const id = randomId();
     return new Promise((resolve, reject) => {
       const finish = (): void => {
         clearTimeout(timer);
@@ -162,8 +232,11 @@ export class AppSession implements Session {
         pending.reject(new JabatError("timeout", "The wallet did not answer in time"));
       }, timeoutMs);
       this.#pending.set(id, pending);
-      this.#connection
-        .send({ type: "request", id, chainId, method, ...(params !== undefined && { params }) })
+      this.#link
+        .send(
+          { type: "request", id, chainId, method, ...(params !== undefined && { params }) },
+          Math.ceil(timeoutMs / 1000),
+        )
         .catch(pending.reject);
     });
   }
@@ -174,18 +247,36 @@ export class AppSession implements Session {
   }
 
   onDisconnect(handler: () => void): () => void {
-    return this.#connection.onClose(handler);
+    return this.#link.onEnd(handler);
+  }
+
+  /** Checks the connection now. Browsers do this by themselves when a page becomes visible. */
+  reconnect(): void {
+    this.#link.reconnect();
   }
 
   disconnect(): Promise<void> {
-    return this.#connection.end();
+    return this.#link.end();
   }
 
-  #receive(message: PeerMessage): void {
-    if (message.type === "result") {
-      this.#pending.get(message.id)?.resolve(message.result);
-    } else if (message.type === "error") {
-      this.#pending.get(message.id)?.reject(new RpcError(message.code, message.message));
+  close(): void {
+    this.#link.close();
+    this.#abandonRequests();
+  }
+
+  #receive(message: SessionMessage, confirm: () => void): void {
+    if (message.type !== "result" && message.type !== "error") return;
+    const request = this.#pending.get(message.id);
+    // Another page with the same session asked. The answer stays at the relay for it.
+    if (!request) return;
+    confirm();
+    if (message.type === "result") request.resolve(message.result);
+    else request.reject(new RpcError(message.code, message.message));
+  }
+
+  #abandonRequests(): void {
+    for (const request of [...this.#pending.values()]) {
+      request.reject(new JabatError("disconnected", "The session ended"));
     }
   }
 }

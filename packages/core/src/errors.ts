@@ -3,7 +3,7 @@ export type JabatErrorCode =
   | "invalid_argument"
   | "protocol_error"
   | "relay_error"
-  | "peer_offline"
+  | "expired"
   | "rejected"
   | "cancelled"
   | "timeout"

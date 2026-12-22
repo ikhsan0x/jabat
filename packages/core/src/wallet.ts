@@ -1,13 +1,31 @@
-import { SecureChannel } from "./channel.ts";
-import { Connection } from "./connection.ts";
-import { generateKeyPair } from "./crypto.ts";
+import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
+import { derivePairingKeys, deriveSessionSecret, generateKeyPair } from "./crypto.ts";
 import { JabatError, RpcError, RpcErrorCode } from "./errors.ts";
-import { type AppMetadata, chainOf, type PeerMessage } from "./messages.ts";
+import { Link } from "./link.ts";
+import {
+  type AppMetadata,
+  chainOf,
+  type PairingMessage,
+  parsePairingMessage,
+  type SessionMessage,
+} from "./messages.ts";
+import {
+  MAX_LIFETIME_SECONDS,
+  parseWalletRecord,
+  serializeRecord,
+  type WalletSessionRecord,
+} from "./saved-session.ts";
 import type { WalletRequest } from "./session.ts";
+import { SessionLink } from "./session-link.ts";
 import { type ConnectTransport, WebSocketTransport } from "./transport.ts";
-import { parsePairingUri } from "./uri.ts";
+import { type PairingParams, parsePairingUri } from "./uri.ts";
 
-const DEFAULT_TIMEOUT_MS = 15_000;
+/** How long the relay keeps an answer for an app that is away. */
+const ANSWER_TTL_SECONDS = 5 * 60;
+/** How long an app has to pick up an approval before the wallet forgets the session. */
+const CONFIRMATION_TIMEOUT_MS = 24 * 60 * 60_000;
+/** Far more than anyone approves in one session, and still small to store. */
+const MAX_SEEN_REQUESTS = 1000;
 
 /**
  * Answers a request from the app. Ask the user before signing anything.
@@ -17,62 +35,72 @@ const DEFAULT_TIMEOUT_MS = 15_000;
  */
 export type RequestHandler = (request: WalletRequest) => unknown;
 
+export interface WalletSessionOptions {
+  readonly onRequest: RequestHandler;
+  /**
+   * Stores the session, for {@link resumeWalletSession}. Called whenever it changes.
+   *
+   * The text contains the session's secret key, so keep it where the wallet keeps other secrets.
+   * If this returns a promise, the wallet waits for it before it shows a request.
+   */
+  readonly onChange?: (saved: string) => unknown;
+}
+
 export interface OpenPairingOptions {
-  /** How long the app has to describe itself. Defaults to 15 seconds. */
-  readonly timeoutMs?: number;
   readonly connectTransport?: ConnectTransport;
 }
 
-export interface ApproveOptions {
+export interface ApproveOptions extends WalletSessionOptions {
   /** CAIP-10 ids of the accounts to share, such as `eip155:1:0xabc...`. */
   readonly accounts: readonly string[];
-  readonly onRequest: RequestHandler;
+  /** How long the session may last. Defaults to seven days, which is also the maximum. */
+  readonly lifetimeMs?: number;
 }
 
-/** Opens a scanned pairing URI on the wallet side and waits for the app's proposal. */
+/**
+ * Opens a scanned pairing URI on the wallet side and returns the app's proposal.
+ *
+ * Works even if the app is suspended. Rejects with the code `expired` when the URI is too old, was
+ * cancelled, or was used already.
+ */
 export async function openPairing(
   uri: string,
   options: OpenPairingOptions = {},
 ): Promise<Proposal> {
-  const { connectTransport = WebSocketTransport.connect, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
-  const { topic, relayUrl, appPublicKey } = parsePairingUri(uri);
-  const own = generateKeyPair();
-  let channel: SecureChannel;
-  try {
-    channel = new SecureChannel("wallet", own, appPublicKey, topic);
-  } catch (cause) {
-    throw new JabatError("invalid_uri", "The pairing URI contains an invalid key", { cause });
-  }
-  const transport = await connectTransport(relayUrl);
-  const connection = new Connection(transport, channel, topic);
+  const { connectTransport = WebSocketTransport.connect } = options;
+  const params = parsePairingUri(uri);
 
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await new Promise<Proposal>((resolve, reject) => {
-      timer = setTimeout(() => {
-        reject(new JabatError("timeout", "The app did not answer in time"));
-      }, timeoutMs);
-      connection.onClose(() => reject(new JabatError("disconnected", "The app disconnected")));
-      connection.onMessage = (message) => {
-        if (message.type === "proposal") {
-          resolve(new Proposal(connection, message.metadata, message.chains));
-        }
-      };
-      transport
-        .subscribe(topic, {
-          onMessage: (payload) => connection.receive(payload),
-          onPeerLeft: () => connection.abandon(),
-        })
-        .then(() => connection.send({ type: "hello" }, own.publicKey))
-        .catch(reject);
-    });
-  } catch (error) {
-    void connection.end();
-    throw error;
-  } finally {
-    clearTimeout(timer);
+  let offer: Offer | undefined;
+  let proposal: Proposal | undefined;
+  let isCancelled = false;
+  const link = await Link.open({
+    relayUrl: params.relayUrl,
+    keys: derivePairingKeys("wallet", params.secret),
+    connectTransport,
+    onMessage: (value, confirm) => {
+      const message = parsePairingMessage(value);
+      if (message?.type === "cancel") {
+        isCancelled = true;
+        proposal?.withdraw();
+      } else if (message?.type === "proposal") {
+        // Not confirmed until the user decides, so that the same URI can be opened again.
+        if (offer) offer.confirm = confirm;
+        else offer = { ...message, confirm };
+      }
+    },
+  });
+  if (!offer || isCancelled) {
+    link.close();
+    throw new JabatError("expired", "The pairing URI has expired or was already used");
   }
+  proposal = new Proposal(link, offer, params, connectTransport);
+  return proposal;
 }
+
+type Offer = Extract<PairingMessage, { type: "proposal" }> & {
+  /** Removes the proposal from the relay. Replaced when the link reconnects. */
+  confirm: () => void;
+};
 
 /** An app's request to connect, waiting for the user's decision. */
 export class Proposal {
@@ -80,18 +108,31 @@ export class Proposal {
   readonly metadata: AppMetadata;
   /** CAIP-2 ids of the chains the app asks for. */
   readonly chains: readonly string[];
-  readonly #connection: Connection;
-  #decided = false;
+  readonly #link: Link;
+  readonly #offer: Offer;
+  readonly #params: PairingParams;
+  readonly #connectTransport: ConnectTransport;
+  readonly #withdrawHandlers = new Set<() => void>();
+  #state: "open" | "decided" | "withdrawn" = "open";
 
   /** @internal */
-  constructor(connection: Connection, metadata: AppMetadata, chains: readonly string[]) {
-    this.metadata = metadata;
-    this.chains = chains;
-    this.#connection = connection;
-    connection.onMessage = () => {};
+  constructor(link: Link, offer: Offer, params: PairingParams, connectTransport: ConnectTransport) {
+    this.metadata = offer.metadata;
+    this.chains = offer.chains;
+    this.#link = link;
+    this.#offer = offer;
+    this.#params = params;
+    this.#connectTransport = connectTransport;
   }
 
-  async approve({ accounts, onRequest }: ApproveOptions): Promise<WalletSession> {
+  /**
+   * Shares accounts with the app.
+   *
+   * Resolves once the relay has the approval. The app may pick it up later, for example when the
+   * user goes back to the browser.
+   */
+  async approve(options: ApproveOptions): Promise<WalletSession> {
+    const { accounts, lifetimeMs = MAX_LIFETIME_SECONDS * 1000 } = options;
     if (
       accounts.length === 0 ||
       !accounts.every((account) => this.chains.includes(chainOf(account) ?? ""))
@@ -101,74 +142,200 @@ export class Proposal {
         "accounts must be a non-empty list of CAIP-10 ids on the proposed chains",
       );
     }
+    const lifetime = Math.min(Math.floor(lifetimeMs / 1000), MAX_LIFETIME_SECONDS);
+    if (!(lifetime > 0)) {
+      throw new JabatError("invalid_argument", "lifetimeMs must be at least one second");
+    }
     this.#decide();
-    const session = new WalletSession(this.#connection, accounts, onRequest);
-    await this.#connection.send({ type: "approve", accounts: [...accounts] });
+
+    const own = generateKeyPair();
+    const { relayUrl, secret } = this.#params;
+    const now = Date.now();
+    const record: WalletSessionRecord = {
+      relayUrl,
+      secret: deriveSessionSecret("wallet", own, hexToBytes(this.#offer.publicKey), secret),
+      accounts: [...accounts],
+      expiresAt: now + lifetime * 1000,
+      metadata: this.metadata,
+      confirmBy: now + CONFIRMATION_TIMEOUT_MS,
+      seenRequests: [],
+    };
+    const publicKey = bytesToHex(own.publicKey);
+    try {
+      await this.#answer({ type: "approve", publicKey, accounts: [...accounts], lifetime });
+    } finally {
+      this.#link.close();
+    }
+    const session = new WalletSession(record, options, this.#connectTransport);
+    await session.store();
     return session;
   }
 
   async reject(): Promise<void> {
     this.#decide();
-    await this.#connection.end({ type: "reject" });
+    try {
+      await this.#answer({ type: "reject" });
+    } finally {
+      this.#link.close();
+    }
   }
 
   /** Calls the handler if the app gives up. Returns a function that removes it. */
   onDisconnect(handler: () => void): () => void {
-    return this.#connection.onClose(handler);
+    this.#withdrawHandlers.add(handler);
+    return () => this.#withdrawHandlers.delete(handler);
+  }
+
+  /** @internal The app gave up, or took the answer of another wallet. */
+  withdraw(): void {
+    if (this.#state !== "open") return;
+    this.#state = "withdrawn";
+    this.#link.close();
+    for (const handler of this.#withdrawHandlers) handler();
+  }
+
+  async #answer(answer: PairingMessage): Promise<void> {
+    await this.#link.send(answer, ANSWER_TTL_SECONDS);
+    this.#offer.confirm();
   }
 
   #decide(): void {
-    if (this.#decided) {
+    if (this.#state === "withdrawn") {
+      throw new JabatError("disconnected", "The app gave up on the connection");
+    }
+    if (this.#state === "decided") {
       throw new JabatError("invalid_argument", "The proposal was already approved or rejected");
     }
-    this.#decided = true;
+    this.#state = "decided";
   }
+}
+
+export interface ResumeWalletSessionOptions extends WalletSessionOptions {
+  readonly connectTransport?: ConnectTransport;
+}
+
+/**
+ * Picks up a session that `onChange` stored earlier, for example when the wallet starts.
+ *
+ * Returns at once and connects in the background. Throws a {@link JabatError} with the code
+ * `expired` when the session is too old. Resume each session only once at a time.
+ */
+export function resumeWalletSession(
+  saved: string,
+  options: ResumeWalletSessionOptions,
+): WalletSession {
+  const { connectTransport = WebSocketTransport.connect } = options;
+  return new WalletSession(parseWalletRecord(saved), options, connectTransport);
 }
 
 /** An approved connection, as seen by the wallet. */
 export class WalletSession {
   /** CAIP-10 ids of the shared accounts. */
   readonly accounts: readonly string[];
-  readonly #connection: Connection;
+  /** Self-declared by the app. Show it to the user as unverified. */
+  readonly metadata: AppMetadata;
+  /** When the session ends by itself, in milliseconds since 1970. */
+  readonly expiresAt: number;
+  readonly #record: WalletSessionRecord;
+  readonly #link: SessionLink;
   readonly #chains: ReadonlySet<string | null>;
-  readonly #onRequest: RequestHandler;
+  readonly #options: WalletSessionOptions;
+  /** Survives restarts, so that neither the relay nor a retry can show a request twice. */
+  readonly #seenRequests: Set<string>;
+  #confirmBy: number | null;
 
   /** @internal */
-  constructor(connection: Connection, accounts: readonly string[], onRequest: RequestHandler) {
-    this.accounts = [...accounts];
-    this.#connection = connection;
-    this.#chains = new Set(accounts.map(chainOf));
-    this.#onRequest = onRequest;
-    connection.onMessage = (message) => void this.#receive(message);
+  constructor(
+    record: WalletSessionRecord,
+    options: WalletSessionOptions,
+    connectTransport: ConnectTransport,
+  ) {
+    this.accounts = record.accounts;
+    this.metadata = record.metadata;
+    this.expiresAt = record.expiresAt;
+    this.#record = record;
+    this.#options = options;
+    this.#chains = new Set(record.accounts.map(chainOf));
+    this.#seenRequests = new Set(record.seenRequests);
+    this.#confirmBy = record.confirmBy;
+    const { expiresAt, confirmBy } = record;
+    this.#link = new SessionLink({
+      role: "wallet",
+      record: { ...record, expiresAt: Math.min(expiresAt, confirmBy ?? expiresAt) },
+      connectTransport,
+      onMessage: (message, confirm) => void this.#receive(message, confirm),
+    });
   }
 
-  /** Calls the handler when either side ends the session. Returns a function that removes it. */
+  /** Calls the handler when the session is over, so that the wallet can delete what it stored. */
   onDisconnect(handler: () => void): () => void {
-    return this.#connection.onClose(handler);
+    return this.#link.onEnd(handler);
   }
 
+  /** Checks the connection now. Call it when a phone app comes back to the foreground. */
+  reconnect(): void {
+    this.#link.reconnect();
+  }
+
+  /** Ends the session for both sides. */
   disconnect(): Promise<void> {
-    return this.#connection.end();
+    return this.#link.end();
   }
 
-  async #receive(message: PeerMessage): Promise<void> {
+  /** Lets go of the connection without ending the session. */
+  close(): void {
+    this.#link.close();
+  }
+
+  /** @internal */
+  async store(): Promise<void> {
+    const record: WalletSessionRecord = {
+      ...this.#record,
+      confirmBy: this.#confirmBy,
+      seenRequests: [...this.#seenRequests],
+    };
+    try {
+      await this.#options.onChange?.(serializeRecord("wallet", record));
+    } catch {
+      // Storage that fails must not stop the session that is running.
+    }
+  }
+
+  async #receive(message: SessionMessage, confirm: () => void): Promise<void> {
+    if (this.#confirmBy !== null) {
+      this.#confirmBy = null;
+      this.#link.setExpiry(this.expiresAt);
+      if (message.type !== "request") void this.store();
+    }
+    if (message.type === "ready") confirm();
     if (message.type !== "request") return;
+
     const { id, chainId, method, params } = message;
+    if (this.#seenRequests.has(id)) {
+      confirm();
+      return;
+    }
+    this.#seenRequests.add(id);
+    const [oldest] = this.#seenRequests;
+    if (oldest && this.#seenRequests.size > MAX_SEEN_REQUESTS) this.#seenRequests.delete(oldest);
+    // Remember it before the relay forgets it, and before the user can act on it.
+    await this.store();
+    confirm();
     const answer = await this.#answer(id, {
       chainId,
       method,
       ...(params !== undefined && { params }),
     });
-    // If the app is gone by now, there is nobody left to answer.
-    await this.#connection.send(answer).catch(() => {});
+    // Fails only if the session ended in the meantime, or the relay was away for too long.
+    await this.#link.send(answer, ANSWER_TTL_SECONDS).catch(() => {});
   }
 
-  async #answer(id: number, request: WalletRequest): Promise<PeerMessage> {
+  async #answer(id: string, request: WalletRequest): Promise<SessionMessage> {
     try {
       if (!this.#chains.has(request.chainId)) {
         throw new RpcError(RpcErrorCode.Unauthorized, `Chain not approved: ${request.chainId}`);
       }
-      const result = (await this.#onRequest(request)) ?? null;
+      const result = (await this.#options.onRequest(request)) ?? null;
       // Fail here, where the app still gets an answer, if the result is not JSON.
       JSON.stringify(result);
       return { type: "result", id, result };

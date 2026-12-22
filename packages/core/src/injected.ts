@@ -81,6 +81,8 @@ export function watchInjectedWallets(
 export interface ConnectInjectedOptions {
   /** CAIP-2 ids of the chains the app asks for. Only `eip155` chains are used. */
   readonly chains: readonly string[];
+  /** Connects only if the user has already allowed it, and never shows a window. */
+  readonly silent?: boolean;
 }
 
 /** Asks an extension wallet for its accounts and opens a session with it. */
@@ -94,7 +96,9 @@ export async function connectInjected(
   }
   let result: unknown;
   try {
-    result = await wallet.provider.request({ method: "eth_requestAccounts" });
+    result = await wallet.provider.request({
+      method: options.silent ? "eth_accounts" : "eth_requestAccounts",
+    });
   } catch (error) {
     const rpcError = toRpcError(error);
     if (rpcError.code !== RpcErrorCode.UserRejected) throw rpcError;
@@ -145,6 +149,11 @@ class InjectedSession implements Session {
 
   /** Ends the session in this app. The extension may still remember the permission. */
   async disconnect(): Promise<void> {
+    this.#end();
+  }
+
+  close(): void {
+    this.#disconnectHandlers.clear();
     this.#end();
   }
 

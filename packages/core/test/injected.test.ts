@@ -136,6 +136,24 @@ describe("connectInjected", () => {
     ).rejects.toMatchObject({ code: "invalid_argument" });
   });
 
+  it("reconnects silently only while the user still allows it", async () => {
+    const provider = new FakeProvider();
+    const methods: string[] = [];
+    const wallet = walletWith(provider);
+    const request = provider.request.bind(provider);
+    provider.request = (args) => {
+      methods.push(args.method);
+      return args.method === "eth_accounts" ? Promise.resolve(provider.accounts) : request(args);
+    };
+    const session = await connectInjected(wallet, { chains, silent: true });
+    expect(session.accounts).toContain(`eip155:1:${addressA}`);
+    provider.accounts = [];
+    await expect(connectInjected(wallet, { chains, silent: true })).rejects.toMatchObject({
+      code: "rejected",
+    });
+    expect(methods).toEqual(["eth_accounts", "eth_accounts"]);
+  });
+
   it("runs concurrent requests on the chain each one asked for", async () => {
     const provider = new FakeProvider();
     const session = await connectInjected(walletWith(provider), { chains });

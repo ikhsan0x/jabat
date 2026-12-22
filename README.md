@@ -16,6 +16,8 @@ other directly, and whoever carries the messages cannot read them.
   behind the same `Session` interface. The connect window lists every one that is installed, and
   suggests well-known ones that are not.
 - **End-to-end encryption.** Relays forward messages that they cannot read.
+- **Sessions that last.** Users stay connected for up to seven days, through lost connections, reloads and
+  restarts. App and wallet can be on the same phone.
 - **Self-hosting.** The relay is a single small process without a database.
 
 ## Packages
@@ -80,8 +82,7 @@ Read [docs/WALLETS.md](docs/WALLETS.md). Wallets that are not written in JavaScr
 
 ## Not there yet
 
-- Resuming a session after the connection drops. Today the session ends, so a mobile wallet has to
-  stay in the foreground.
+- Push notifications, so that a wallet that is closed can announce a request.
 - Rate limiting in the relay, which a public relay needs.
 - An independent security audit.
 

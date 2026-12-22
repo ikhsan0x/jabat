@@ -24,9 +24,15 @@ export interface Session {
   request(request: WalletRequest, options?: RequestOptions): Promise<unknown>;
   /** Calls the handler when the user switches accounts. Returns a function that removes it. */
   onAccountsChange(handler: (accounts: readonly string[]) => void): () => void;
-  /** Calls the handler when either side ends the session. Returns a function that removes it. */
+  /**
+   * Calls the handler when the session is over, but not when the network fails for a while.
+   * Returns a function that removes it.
+   */
   onDisconnect(handler: () => void): () => void;
+  /** Ends the session for both sides. */
   disconnect(): Promise<void>;
+  /** Lets go of the wallet without ending the session, for example when the page closes. */
+  close(): void;
 }
 
 export const DEFAULT_REQUEST_TIMEOUT_MS: number = 5 * 60_000;

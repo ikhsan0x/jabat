@@ -4,16 +4,20 @@ import {
   type Proposal,
   RpcError,
   RpcErrorCode,
+  resumeWalletSession,
   type WalletRequest,
   type WalletSession,
+  type WalletSessionOptions,
 } from "@jabat/core";
-import { type ReactElement, StrictMode, useRef, useState } from "react";
+import { type ReactElement, StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@jabat/react/styles.css";
 import "./page.css";
 
 const ADDRESS = "0xdE300000000000000000000000000000000000A1";
 const FAKE_SIGNATURE = `0x${"de".repeat(65)}`;
+/** A real wallet keeps this where it keeps its other secrets. */
+const STORAGE_KEY = "jabat-demo-wallet";
 
 interface PendingRequest extends WalletRequest {
   answer(isApproved: boolean): void;
@@ -28,6 +32,7 @@ function Wallet(): ReactElement {
   const pending = useRef<PendingRequest | null>(null);
 
   const reset = (message: string): void => {
+    localStorage.removeItem(STORAGE_KEY);
     setProposal(null);
     setSession(null);
     setRequest(null);
@@ -38,7 +43,7 @@ function Wallet(): ReactElement {
     setNotice("Contacting the app");
     try {
       const opened = await openPairing(uri);
-      opened.onDisconnect(() => reset("Disconnected from the app."));
+      opened.onDisconnect(() => reset("The app gave up on the connection."));
       setProposal(opened);
       setNotice(null);
       setUri("");
@@ -56,24 +61,55 @@ function Wallet(): ReactElement {
         answer: (isApproved) => {
           pending.current = null;
           setRequest(null);
+          setNotice(isApproved ? "Approved." : "Declined.");
           if (isApproved) resolve(FAKE_SIGNATURE);
           else reject(new RpcError(RpcErrorCode.UserRejected, "The user declined"));
         },
       };
       setRequest(pending.current);
+      setNotice(null);
     });
+
+  const options: WalletSessionOptions = {
+    onRequest: askUser,
+    onChange: (saved) => localStorage.setItem(STORAGE_KEY, saved),
+  };
+
+  const show = (opened: WalletSession): void => {
+    opened.onDisconnect(() => reset("Disconnected from the app."));
+    setSession(opened);
+  };
 
   const approve = async (approved: Proposal): Promise<void> => {
     const accounts = approved.chains
       .filter((chain) => chain.startsWith("eip155:"))
       .map((chain) => `${chain}:${ADDRESS}`);
     try {
-      setSession(await approved.approve({ accounts, onRequest: askUser }));
+      show(await approved.approve({ accounts, ...options }));
       setProposal(null);
+      setNotice("Go back to the app to continue.");
     } catch (error) {
       reset(error instanceof Error ? error.message : String(error));
     }
   };
+
+  const reject = async (rejected: Proposal): Promise<void> => {
+    await rejected.reject();
+    reset("Rejected.");
+  };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Only for the first render.
+  useEffect(() => {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (!saved) return;
+    try {
+      const resumed = resumeWalletSession(saved, options);
+      show(resumed);
+      return () => resumed.close();
+    } catch {
+      reset("The last session has expired.");
+    }
+  }, []);
 
   return (
     <main>
@@ -126,7 +162,7 @@ function Wallet(): ReactElement {
             <button
               type="button"
               className="jabat-button jabat-secondary"
-              onClick={() => void proposal.reject()}
+              onClick={() => void reject(proposal)}
             >
               Reject
             </button>
@@ -134,7 +170,9 @@ function Wallet(): ReactElement {
         </section>
       )}
 
-      {session && !request && <p>Connected. Requests from the app appear here.</p>}
+      {session && !request && (
+        <p>Connected to {session.metadata.name}. Its requests appear here.</p>
+      )}
 
       {request && (
         <section>

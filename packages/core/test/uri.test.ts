@@ -1,12 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { generateKeyPair, randomTopic } from "../src/crypto.ts";
+import { randomSecret } from "../src/crypto.ts";
 import { formatPairingUri, parsePairingUri } from "../src/uri.ts";
 
-const params = {
-  topic: randomTopic(),
-  relayUrl: "wss://relay.example/path?region=eu&tier=1",
-  appPublicKey: generateKeyPair().publicKey,
-};
+const params = { relayUrl: "wss://relay.example/path?region=eu&tier=1", secret: randomSecret() };
 const uri = formatPairingUri(params);
 
 describe("pairing URI", () => {
@@ -18,8 +14,7 @@ describe("pairing URI", () => {
   it.each([
     ["another scheme", uri.replace("jabat:", "wc:")],
     ["an unknown version", uri.replace("@1?", "@2?")],
-    ["a malformed topic", uri.replace(params.topic, "abc")],
-    ["a truncated key", uri.slice(0, -2)],
+    ["a truncated secret", uri.replace(/[0-9a-f]@/, "@")],
     ["a missing relay", uri.replace("relay=", "other=")],
     ["an empty string", ""],
   ])("rejects %s", (_, malformed) => {
