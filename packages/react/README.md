@@ -50,13 +50,15 @@ blocked anyway, `ConnectButton` asks the user to click once more. Without it, wa
 account. They open a window where the user can:
 
 - see their ENS name, and the balance of the network's own currency with its value in dollars,
+- see their [tokens](#tokens), and [send](#sending) any of them,
 - switch the network, which an extension is asked to do as well, or to add it first,
 - switch between the accounts they shared,
 - receive something, with a QR code of the address,
 - follow the transactions that they sent in your app, without any code of yours,
 - open the explorer, look after their fingerprint wallet, and disconnect.
 
-Hide what you do not need with `<ConnectButton showNetwork={false} showBalance={false} />`.
+Hide what you do not need with `<ConnectButton showNetwork={false} showBalance={false} />`, and with
+`features: { send: false }` in your config.
 
 Jabat knows the names, icons and explorers of the popular networks. For the balance, and to find out whether
 a transaction was confirmed, it needs an RPC URL from you. Whoever runs that endpoint sees the address of the
@@ -92,6 +94,42 @@ network.
 - For a currency of your own, set `usdFeed` of its network to a Chainlink feed in dollars on Ethereum.
 
 If you have a content security policy, allow the endpoints in `connect-src`.
+
+### Tokens
+
+With an RPC URL, Jabat also looks for tokens. It knows about a thousand popular ones on 18 networks, and asks for
+all of them at once through [Multicall3](https://www.multicall3.com). That takes one request to your endpoint, when
+the user opens the window. No indexing service is involved, so tokens that Jabat does not know stay hidden. That
+also keeps out the worthless ones that strangers send around.
+
+Add your own to the network. They come first, and replace what Jabat knows about them:
+
+```tsx
+networks: {
+  "eip155:1": {
+    rpcUrl: "https://ethereum.example.com",
+    tokens: [{ address: "0x…", symbol: "MINE", name: "My token", decimals: 18 }],
+  },
+},
+```
+
+- Values in dollars come from the Chainlink feeds on Ethereum, for about 40 popular tokens. Set `usdFeed` for one
+  of your own.
+- `hasKnownTokens: false` leaves only yours.
+- On Solana, the endpoint has to answer `getTokenAccountsByOwner`. Many free ones do not.
+- `useTokens()` returns the same list, with `text` and `usd` for each token, and `usd` for all together.
+
+### Sending
+
+On Ethereum networks with an RPC URL, users can send what they have, to an address or an ENS name. Before the
+wallet is asked, Jabat makes sure that:
+
+- the address has no typing error, and is neither a token nor one that nobody owns,
+- there is enough, also for the fee, and "Max" leaves enough for that,
+- the network would accept the transfer, and the decimals of the token are what the contract says.
+
+It warns if the recipient is a contract, or the user's own account. Then the user sees everything once more, and the
+wallet asks as well. Names work if they are stored on Ethereum itself, and consist of plain letters and digits.
 
 ## Signing in
 
@@ -186,7 +224,7 @@ function Pay() {
 }
 ```
 
-`useBalance()` returns the balance as `value`, `text` and `usd`. `useName()` returns the ENS name of the user,
+`useBalance()` returns the balance as `value`, `text` and `usd`, and `useTokens()` the [tokens](#tokens). `useName()` returns the ENS name of the user,
 and `useName(address)` that of anyone else. A name is only for people to read: it can change hands, so always
 work with the address.
 

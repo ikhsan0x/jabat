@@ -11,26 +11,38 @@ import type { PasskeyWalletPage } from "./passkey-wallet.ts";
 import { useJabat, useJabatStore } from "./provider.tsx";
 import { QrCode } from "./qr-code.tsx";
 import { parseAccount } from "./selection.ts";
+import { SendPane, TokenRow } from "./send-pane.tsx";
 import { SignInPane } from "./sign-in-pane.tsx";
+import { TokenTile } from "./tokens/token-tile.tsx";
+import type { Token } from "./tokens/tokens.ts";
 import type { Balance } from "./use-balance.ts";
 import { useName } from "./use-name.ts";
+import { useSend } from "./use-send.ts";
+import { type TokenBalances, useTokens } from "./use-tokens.ts";
 import { useWalletInUse, WaitingPane } from "./wallet-in-use.tsx";
 
 export type AccountView =
-  "account" | "networks" | "accounts" | "receive" | "activity" | "settings" | "sign-in";
+  | "account"
+  | "networks"
+  | "accounts"
+  | "receive"
+  | "send"
+  | "tokens"
+  | "activity"
+  | "settings"
+  | "sign-in";
 
 const TITLES: Readonly<Record<AccountView, string>> = {
   account: "Account",
   networks: "Choose a network",
   accounts: "Choose an account",
   receive: "Receive",
+  send: "Send",
+  tokens: "Tokens",
   activity: "Activity",
   settings: "Settings",
   "sign-in": "Sign in",
 };
-
-/** How many transactions fit on the first page. */
-const LATEST = 3;
 
 interface AccountDialogProps {
   /** Where to start. The first page is only shown behind it if that is where the user came from. */
@@ -43,8 +55,21 @@ interface AccountDialogProps {
 export function AccountDialog({ start, balance, onClose }: AccountDialogProps): ReactElement {
   const { passkeyWallet, walletWindow, signInStatus, chainId } = useJabat();
   const { config, networkOf } = useJabatStore();
-  const [view, setView] = useState(start);
+  const [chosen, setView] = useState(start);
+  const tokens = useTokens();
+  const send = useSend();
+  const network = networkOf(chainId ?? "");
+  const canSend =
+    config.features?.send !== false &&
+    network.rpcUrl !== null &&
+    network.chainId.startsWith("eip155:");
+  const view = chosen === "send" && !canSend ? "account" : chosen;
   const back = (): void => setView("account");
+  const openSend = (token: Token | null): void => {
+    send.setToken(token);
+    setView("send");
+  };
+  const isInSend = view === "send" && (send.step.name === "review" || send.step.name === "assets");
   /** Goes back to where the choice was made from. */
   const finish = start === "account" ? back : onClose;
   const finishRef = useRef(finish);
@@ -61,11 +86,11 @@ export function AccountDialog({ start, balance, onClose }: AccountDialogProps): 
       title={TITLES[view]}
       className="jabat-account"
       onClose={onClose}
-      onBack={view === start ? undefined : back}
+      onBack={isInSend ? send.edit : view === start ? undefined : back}
       start={
         view === "account" &&
         config.chains.length > 1 && (
-          <NetworkButton network={networkOf(chainId ?? "")} onClick={() => setView("networks")} />
+          <NetworkButton network={network} onClick={() => setView("networks")} />
         )
       }
       end={
@@ -85,20 +110,31 @@ export function AccountDialog({ start, balance, onClose }: AccountDialogProps): 
       {isWaiting ? (
         <WaitingPane onOpen={onClose} />
       ) : view === "account" ? (
-        <Overview balance={balance} onOpen={setView} />
+        <Overview
+          balance={balance}
+          tokens={tokens}
+          onOpen={setView}
+          onSend={canSend ? openSend : undefined}
+        />
       ) : view === "networks" ? (
         <NetworkList onDone={finish} />
       ) : view === "accounts" ? (
         <AccountList onDone={finish} />
       ) : view === "receive" ? (
         <ReceivePane />
+      ) : view === "tokens" ? (
+        <div className="jabat-page">
+          <TokenList tokens={tokens} onSend={canSend ? openSend : undefined} />
+        </div>
+      ) : view === "send" ? (
+        <SendPane send={send} network={network} balance={balance} tokens={tokens} onDone={finish} />
       ) : view === "sign-in" ? (
         <SignInPane dismissLabel="Not now" onDismiss={finish} />
       ) : view === "settings" ? (
         <Settings onDone={finish} />
       ) : (
         <div className="jabat-page">
-          <ActivityList limit={Number.POSITIVE_INFINITY} />
+          <ActivityList />
         </div>
       )}
     </Dialog>
@@ -128,11 +164,14 @@ function NetworkButton({ network, onClick }: NetworkButtonProps): ReactElement {
 
 interface OverviewProps {
   readonly balance: Balance;
+  readonly tokens: TokenBalances;
   readonly onOpen: (view: AccountView) => void;
+  /** Leave it out if nothing can be sent. */
+  readonly onSend: ((token: Token | null) => void) | undefined;
 }
 
-function Overview({ balance, onOpen }: OverviewProps): ReactElement | null {
-  const { accounts, chainId, address, activity, signInStatus, disconnect } = useJabat();
+function Overview({ balance, tokens, onOpen, onSend }: OverviewProps): ReactElement | null {
+  const { accounts, chainId, address, signInStatus, disconnect } = useJabat();
   const wallet = useWalletInUse();
   const { config, networkOf } = useJabatStore();
   const name = useName();
@@ -166,6 +205,7 @@ function Overview({ balance, onOpen }: OverviewProps): ReactElement | null {
           <BalanceLine balance={balance} />
         </div>
         <div className="jabat-actions">
+          {onSend && <Action glyph="send" label="Send" onClick={() => onSend(null)} />}
           <CopyAction address={address} />
           <Action glyph="receive" label="Receive" onClick={() => onOpen("receive")} />
           {explorerUrl && (
@@ -184,19 +224,8 @@ function Overview({ balance, onOpen }: OverviewProps): ReactElement | null {
             onClick={() => onOpen("sign-in")}
           />
         )}
-        {activity.length > 0 && (
-          <Group title="Activity">
-            <ActivityList limit={LATEST} />
-            {activity.length > LATEST && (
-              <Row
-                name="All activity"
-                action={String(activity.length)}
-                hasMore
-                onClick={() => onOpen("activity")}
-              />
-            )}
-          </Group>
-        )}
+        <TokenSummary tokens={tokens} onClick={() => onOpen("tokens")} />
+        <ActivitySummary onClick={() => onOpen("activity")} />
       </div>
       <div className="jabat-footer">
         {wallet.tile}
@@ -410,26 +439,92 @@ function ReceivePane(): ReactElement | null {
   );
 }
 
+interface SummaryProps {
+  readonly onClick: () => void;
+}
+
+/** One line for all tokens. The list is on a page of its own, because it can be long. */
+function TokenSummary({
+  tokens: { tokens, usd },
+  onClick,
+}: SummaryProps & { readonly tokens: TokenBalances }): ReactElement | null {
+  const [first] = tokens;
+  if (!first) return null;
+  const symbols = tokens.slice(0, 2).map(({ token }) => token.symbol);
+  const rest = tokens.length - symbols.length;
+  return (
+    <Row
+      tile={<TokenTile token={first.token} />}
+      name="Tokens"
+      note={symbols.join(", ") + (rest > 0 ? ` and ${rest} more` : "")}
+      {...(usd && { action: usd })}
+      hasMore
+      onClick={onClick}
+    />
+  );
+}
+
+/** One line for the latest transaction. */
+function ActivitySummary({ onClick }: SummaryProps): ReactElement | null {
+  const [latest] = useJabat().activity;
+  if (!latest) return null;
+  return (
+    <Row
+      tile={<Outcome status={latest.status} />}
+      name="Activity"
+      note={latest.title}
+      action={OUTCOMES[latest.status].label}
+      hasMore
+      onClick={onClick}
+    />
+  );
+}
+
+function Outcome({ status }: Pick<Activity, "status">): ReactElement {
+  return (
+    <span className={`jabat-outcome jabat-${status}`}>
+      <Glyph name={OUTCOMES[status].glyph} />
+    </span>
+  );
+}
+
+interface TokenListProps {
+  readonly tokens: TokenBalances;
+  readonly onSend: ((token: Token) => void) | undefined;
+}
+
+function TokenList({ tokens, onSend }: TokenListProps): ReactElement {
+  return (
+    <>
+      {tokens.tokens.map((item) => (
+        <TokenRow
+          key={item.token.address}
+          item={item}
+          onClick={onSend && (() => onSend(item.token))}
+        />
+      ))}
+    </>
+  );
+}
+
 const OUTCOMES: Readonly<Record<Activity["status"], { label: string; glyph: GlyphName }>> = {
   pending: { label: "Sent", glyph: "clock" },
   confirmed: { label: "Confirmed", glyph: "check" },
   failed: { label: "Failed", glyph: "failed" },
 };
 
-function ActivityList({ limit }: { readonly limit: number }): ReactElement {
+function ActivityList(): ReactElement {
   const { activity } = useJabat();
   const { networkOf } = useJabatStore();
   return (
     <ul className="jabat-activity">
-      {activity.slice(0, limit).map(({ id, chainId, title, time, status }) => {
+      {activity.map(({ id, chainId, title, time, status }) => {
         const network = networkOf(chainId);
         const url = explorerLink(network, "transaction", id);
-        const { label, glyph } = OUTCOMES[status];
+        const { label } = OUTCOMES[status];
         const content = (
           <>
-            <span className={`jabat-outcome jabat-${status}`}>
-              <Glyph name={glyph} />
-            </span>
+            <Outcome status={status} />
             <span className="jabat-name">
               {title}
               <small>

@@ -1,7 +1,8 @@
 # Third-party notices
 
-The network icons in this package come from [Web3 Icons](https://github.com/0xa3k5/web3icons), under this
-license. The names and logos belong to their networks.
+The network and token icons, and most addresses in the lists of tokens, come from
+[Web3 Icons](https://github.com/0xa3k5/web3icons), under this license. The names and logos belong to their
+owners.
 
 ```text
 MIT License

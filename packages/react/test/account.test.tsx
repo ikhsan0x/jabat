@@ -338,6 +338,8 @@ describe("activity", () => {
     await connect([`${ethereum}:${first}`], () => hash);
     await act(async () => void (await send()));
     openAccount();
+    expect(button(/^Activity/).textContent).toContain("Sent 0.1 ETH");
+    fireEvent.click(button(/^Activity/));
     const item = screen.getByRole("link", { name: /Sent 0.1 ETH/ });
     expect(item.getAttribute("href")).toBe(`https://etherscan.io/tx/${hash}`);
     expect(item.textContent).toContain("just now");
@@ -361,6 +363,8 @@ describe("activity", () => {
     await act(async () => void (await send({ data: "0xa9059cbb", value: "0x0" })));
     await act(() => vi.advanceTimersByTimeAsync(4_100));
     openAccount();
+    expect(button(/^Activity/).textContent).toContain("Failed");
+    fireEvent.click(button(/^Activity/));
     const item = screen.getByRole("link", { name: /Contract call/ });
     expect(item.textContent).toContain("Failed");
   });

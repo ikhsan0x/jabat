@@ -13,7 +13,7 @@ const asPreact = (react: string, preact: string) => ({
   replacement: fromVanilla.resolve(preact).replace("/cjs/", "/esm/").replace(/\.js$/, ".mjs"),
 });
 
-const interfaceTests = "packages/react/test/{account,react,sign-in}.test.tsx";
+const interfaceTests = "packages/react/test/{account,react,send,sign-in}.test.tsx";
 
 export default defineConfig({
   resolve: {

@@ -240,3 +240,7 @@ textarea {
 .passkeys li + li {
   border-top: 1px solid light-dark(#dfe2e8, #343944);
 }
+
+[role="alert"] {
+  color: light-dark(#b42318, #ff9d94);
+}

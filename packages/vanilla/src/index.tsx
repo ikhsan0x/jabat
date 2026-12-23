@@ -22,6 +22,7 @@ export type { PasskeyWallet, PasskeyWalletPage } from "../../react/src/passkey-w
 export type { SignInConfig, SignInStatus } from "../../react/src/sign-in.ts";
 export type { SessionStorage } from "../../react/src/storage.ts";
 export type { ConnectionState, WalletWindow } from "../../react/src/store.ts";
+export type { TokenConfig } from "../../react/src/tokens/tokens.ts";
 export type { AccountView, ConnectButtonProps, JabatConfig, JabatState };
 
 /** The connection of a page to a wallet, with a button and a modal to control it. */

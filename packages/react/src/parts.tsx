@@ -91,6 +91,8 @@ interface RowProps {
   readonly note?: string;
   /** What the row leads to, or what is chosen there now. */
   readonly action?: string;
+  /** Something about the action, below it. */
+  readonly detail?: string;
   readonly glyph?: GlyphName;
   /** Whether the row leads to another page. */
   readonly hasMore?: boolean;
@@ -99,12 +101,31 @@ interface RowProps {
   readonly isDisabled?: boolean;
   /** Whether it is waiting for the wallet. */
   readonly isBusy?: boolean;
-  readonly onClick: () => void;
+  /** Leave it out for a row that only shows something. */
+  readonly onClick?: (() => void) | undefined;
 }
 
 export function Row(props: RowProps): ReactElement {
-  const { tile, name, note, action, hasMore, isSelected, isDisabled, isBusy, onClick } = props;
+  const { tile, name, note, action, detail, hasMore, isSelected, isDisabled, isBusy, onClick } =
+    props;
   const glyph = props.glyph ?? (hasMore ? "next" : null);
+  const content = (
+    <>
+      {tile}
+      <span className="jabat-name">
+        {name}
+        {note && <small>{note}</small>}
+      </span>
+      {action && (
+        <span className="jabat-action">
+          {action}
+          {detail && <small>{detail}</small>}
+        </span>
+      )}
+      {glyph && <Glyph name={glyph} />}
+    </>
+  );
+  if (!onClick) return <div className="jabat-row">{content}</div>;
   return (
     <button
       type="button"
@@ -114,13 +135,7 @@ export function Row(props: RowProps): ReactElement {
       disabled={isDisabled}
       onClick={onClick}
     >
-      {tile}
-      <span className="jabat-name">
-        {name}
-        {note && <small>{note}</small>}
-      </span>
-      {action && <span className="jabat-action">{action}</span>}
-      {glyph && <Glyph name={glyph} />}
+      {content}
     </button>
   );
 }

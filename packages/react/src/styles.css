@@ -383,14 +383,23 @@
 .jabat-action {
   color: var(--jabat-muted);
   font-size: 14px;
+  font-variant-numeric: tabular-nums;
   font-weight: 500;
+  text-align: end;
+}
+
+.jabat-action small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
 }
 
 .jabat-row:hover .jabat-action {
   color: inherit;
 }
 
-.jabat-search {
+.jabat-search,
+.jabat-field input {
   box-sizing: border-box;
   width: 100%;
   min-height: 44px;
@@ -403,7 +412,8 @@
   font: inherit;
 }
 
-.jabat-search::placeholder {
+.jabat-search::placeholder,
+.jabat-field input::placeholder {
   color: var(--jabat-muted);
   opacity: 1;
 }
@@ -749,6 +759,98 @@ a.jabat-row {
   width: 220px;
 }
 
+/* Sending something */
+
+.jabat-form {
+  display: grid;
+  gap: 4px;
+}
+
+.jabat-form > .jabat-button {
+  margin: 4px 8px 0;
+}
+
+.jabat-field {
+  display: grid;
+  gap: 6px;
+  padding: 8px 8px 0;
+  color: var(--jabat-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.jabat-field input {
+  margin: 0;
+  color: var(--jabat-text);
+  /* Smaller text makes iOS zoom in. */
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.jabat-field input[aria-invalid="true"] {
+  border-color: var(--jabat-bad);
+}
+
+.jabat-input-row {
+  position: relative;
+}
+
+.jabat-field .jabat-input-row input {
+  padding-inline-end: 64px;
+  font-variant-numeric: tabular-nums;
+}
+
+.jabat-input-row .jabat-link {
+  position: absolute;
+  inset: 0 0 0 auto;
+  min-width: 56px;
+  padding: 0 14px;
+  font-weight: 600;
+}
+
+.jabat-form-hint {
+  min-height: 1.5em;
+  padding: 0 8px;
+  color: var(--jabat-muted);
+  font-size: 14px;
+}
+
+.jabat-form > .jabat-problem,
+.jabat-form > .jabat-warning {
+  margin: 0 8px 4px;
+  padding: 10px 14px;
+  border-radius: var(--jabat-radius);
+  background: color-mix(in srgb, var(--jabat-bad) 12%, transparent);
+}
+
+.jabat-facts {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0 8px 12px;
+}
+
+.jabat-facts dt {
+  padding-top: 10px;
+  color: var(--jabat-muted);
+  font-size: 14px;
+}
+
+.jabat-facts dd {
+  display: grid;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.jabat-facts strong {
+  font-size: 18px;
+}
+
+.jabat-facts small {
+  color: var(--jabat-muted);
+  font-size: 14px;
+}
+
 .jabat-hint {
   max-width: 300px;
   color: var(--jabat-muted);
@@ -841,6 +943,17 @@ a.jabat-row {
   .jabat-qr {
     width: 208px;
     padding: 14px;
+  }
+}
+
+@media (max-width: 359px) {
+  .jabat-actions {
+    gap: 6px;
+    padding-inline: 4px;
+  }
+
+  .jabat-action-tile {
+    font-size: 12px;
   }
 }
 

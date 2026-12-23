@@ -1,3 +1,5 @@
+import type { TokenConfig } from "../tokens/tokens.ts";
+
 /** What the user sees of a network, and how to ask it for a balance. */
 export interface Network {
   /** CAIP-2 id. */
@@ -18,6 +20,10 @@ export interface Network {
   readonly isTestnet: boolean;
   /** An image. Without one, the first letter of the name is shown. */
   readonly icon: string | null;
+  /** The tokens of the app itself. They come first in the list of the user. */
+  readonly tokens: readonly TokenConfig[];
+  /** Whether to look for the popular tokens that Jabat knows as well. */
+  readonly hasKnownTokens: boolean;
 }
 
 /** Changes what Jabat knows about a network, or describes one that it does not know. */
@@ -88,6 +94,8 @@ export function describeNetwork(chainId: string, config: NetworkConfig = {}): Ne
     usdFeed: (chainId in KNOWN && USD_FEEDS[symbol ?? ""]) || null,
     isTestnet: chainId in KNOWN_TESTNETS,
     icon: null,
+    tokens: [],
+    hasKnownTokens: true,
     ...config,
   };
 }

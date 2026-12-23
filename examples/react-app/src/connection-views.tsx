@@ -3,6 +3,7 @@ import type { Proposal, WalletRequest } from "@jabat/core";
 import { parseSignInMessage } from "@jabat/core/sign-in";
 import { type ReactElement, type ReactNode, useCallback, useRef, useState } from "react";
 import { isHonest, type PendingRequest } from "./connection.ts";
+import { useExplanation } from "./explain.ts";
 import { Scanner } from "./scanner.tsx";
 
 /** Shows the text of a message to sign, instead of its bytes. */
@@ -11,11 +12,6 @@ function describeParams({ method, params }: WalletRequest): string {
   if (method === "personal_sign" && typeof message === "string" && /^0x[0-9a-f]*$/.test(message)) {
     const bytes = (message.slice(2).match(/../g) ?? []).map((byte) => Number.parseInt(byte, 16));
     return new TextDecoder().decode(new Uint8Array(bytes));
-  }
-  if (method === "eth_sendTransaction" && typeof message === "object" && message !== null) {
-    const { to, value = "0x0", data } = message as Record<string, string>;
-    const lines = [`To ${to}`, `Amount ${BigInt(value ?? 0)} wei`];
-    return (data ? [...lines, `Data ${data}`] : lines).join("\n");
   }
   return JSON.stringify(params, null, 2);
 }
@@ -107,11 +103,12 @@ interface RequestViewProps {
 
 export function RequestView(props: RequestViewProps): ReactElement {
   const { appUrl, request, isBusy = false, onAnswer } = props;
-  const text = describeParams(request);
+  const explanation = useExplanation(request);
+  const text = explanation?.facts.join("\n") ?? describeParams(request);
   const signIn = request.method === "personal_sign" ? parseSignInMessage(text) : null;
   return (
     <section>
-      <h2>{signIn ? `Sign in to ${signIn.domain}?` : request.method}</h2>
+      <h2>{signIn ? `Sign in to ${signIn.domain}?` : (explanation?.title ?? request.method)}</h2>
       <p>On {request.chainId}</p>
       {signIn && signIn.domain !== hostOf(appUrl) && (
         <p role="alert">
@@ -120,11 +117,12 @@ export function RequestView(props: RequestViewProps): ReactElement {
         </p>
       )}
       <pre>{text}</pre>
+      {explanation?.warning && <p role="alert">{explanation.warning}</p>}
       <div className="choices">
         <button
           type="button"
           className="jabat-button"
-          disabled={isBusy}
+          disabled={isBusy || explanation === undefined}
           onClick={() => onAnswer(true)}
         >
           Approve

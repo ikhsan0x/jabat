@@ -32,6 +32,7 @@ import {
   type SavedConnection,
   type SessionStorage,
 } from "./storage.ts";
+import type { Holding } from "./tokens/tokens.ts";
 
 export interface JabatConfig {
   readonly relayUrl: string;
@@ -51,6 +52,11 @@ export interface JabatConfig {
    * that support it do both in one step.
    */
   readonly signIn?: SignInConfig;
+  /** Turns off what the app has better for itself. */
+  readonly features?: {
+    /** Whether the account window can send tokens. Defaults to `true`. */
+    readonly send?: boolean;
+  };
   /** A wallet to offer that opens with a fingerprint. Without it, the modal offers none. */
   readonly passkeyWallet?: PasskeyWallet;
   /**
@@ -168,6 +174,8 @@ export class JabatStore {
   /** Whether the app uses this kind of chain. */
   readonly usesEthereum: boolean;
   readonly usesSolana: boolean;
+  /** What accounts had of the tokens when that was last asked, by CAIP-10 id. */
+  readonly holdings: Map<string, readonly Holding[]> = new Map();
   readonly #memory: ConnectionMemory;
   readonly #activity: ActivityLog;
   readonly #signIn: SignInTracker;

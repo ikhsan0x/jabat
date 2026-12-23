@@ -9,7 +9,7 @@ See it on a [page without a build](https://jabat.kevincode.space/vanilla/).
 
 ## With a script tag
 
-`jabat.global.js` is one file with everything in it, about 140 kB compressed. It puts `Jabat` into the page:
+`jabat.global.js` is one file with everything in it, about 215 kB compressed. A third of that is the list of known tokens and their icons. It puts `Jabat` into the page:
 
 ```html
 <div id="wallet"></div>
@@ -46,7 +46,8 @@ const jabat = createJabat({
 jabat.mountButton(document.querySelector("#wallet"));
 ```
 
-This takes about 30 kB compressed, and loads the icons of wallets and networks only when they are needed.
+This takes about 45 kB compressed, and loads the lists of wallets and tokens, and all icons, only when they are
+needed.
 
 ## What it can do
 
@@ -56,7 +57,7 @@ as [in React](https://github.com/ikhsan0x/jabat/tree/main/packages/react#the-con
 | Function                                         |                                                                                                                                                                                    |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `mountButton(element, options?)`                 | Puts the button into an element. Returns a function that removes it. The options are `label`, `showNetwork` and `showBalance`                                                      |
-| `open(page?)`, `close()`                         | Opens the window to connect. With a wallet connected, opens the account, or its page `networks`, `accounts`, `receive`, `activity`, `settings` or `sign-in`                        |
+| `open(page?)`, `close()`                         | Opens the window to connect. With a wallet connected, opens the account, or its page `networks`, `accounts`, `receive`, `send`, `tokens`, `activity`, `settings` or `sign-in`      |
 | `getState()`                                     | The connection as it is now, such as `status`, `session`, `chainId` and `address`. The same as [`useJabat()`](https://github.com/ikhsan0x/jabat/tree/main/packages/react#the-hook) |
 | `subscribe(listener)`                            | Calls the listener with the state, now and after every change. Returns a function that stops it                                                                                    |
 | `connect(wallet?)`, `cancel()`, `disconnect()`   | Start and end a connection, for an interface of your own                                                                                                                           |

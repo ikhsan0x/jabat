@@ -41,6 +41,7 @@
   },
   "dependencies": {
     "@jabat/core": "workspace:^",
+    "@noble/hashes": "^2.5.1",
     "preact": "^11.3.0"
   },
   "devDependencies": {

@@ -3,6 +3,8 @@ import { isRecord } from "@jabat/core/protocol";
 import { formatAmount, type Network } from "./networks/network.ts";
 import { fetchOutcome } from "./networks/rpc.ts";
 import type { SessionStorage } from "./storage.ts";
+import { findToken } from "./tokens/tokens.ts";
+import { decodeTransfer } from "./transfer.ts";
 
 /** A transaction that the wallet sent for this app. */
 export interface Activity {
@@ -65,6 +67,20 @@ export class ActivityLog {
     const item: Activity = { id, chainId, address, title, time: Date.now(), status: "pending" };
     this.#write([item, ...this.#items.filter((other) => other.id !== id)].slice(0, MAX_ITEMS));
     this.#schedule();
+    void this.#nameToken(id, request);
+  }
+
+  /** Says how much was sent of which token, once its name and decimals are known. */
+  async #nameToken(id: string, { chainId, params }: WalletRequest): Promise<void> {
+    const transaction: unknown = Array.isArray(params) ? params[0] : null;
+    if (!isRecord(transaction)) return;
+    const { to, data, input } = transaction;
+    const transfer = decodeTransfer(String(data ?? input ?? ""));
+    if (!transfer) return;
+    const token = await findToken(this.#networkOf(chainId), String(to)).catch(() => null);
+    if (!token) return;
+    const title = `Sent ${formatAmount(transfer.amount, token.decimals)} ${token.symbol}`;
+    this.#write(this.#items.map((item) => (item.id === id ? { ...item, title } : item)));
   }
 
   clear(): void {

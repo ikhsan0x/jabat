@@ -24,7 +24,8 @@ other directly, and whoever carries the messages cannot read them.
 - **Sessions that last.** Users stay connected for up to seven days, through lost connections, reloads and
   restarts. App and wallet can be on the same phone.
 - **Signing in**, so that your own server knows whose account it is. With wallets that support it, in the same step.
-- **An account window** with the ENS name, the balance and its value in dollars, a choice of networks and accounts, and the transactions of the user.
+- **An account window** with the ENS name, the balance, the tokens and their value in dollars, a form to send them,
+  a choice of networks and accounts, and the transactions of the user. No indexing service is needed.
 - **Self-hosting.** The relay is a single small process. Give it a Redis if you want to run several.
 
 ## Packages

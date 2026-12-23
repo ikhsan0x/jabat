@@ -289,6 +289,9 @@ importers:
       '@jabat/core':
         specifier: workspace:^
         version: link:../core
+      '@noble/hashes':
+        specifier: ^2.5.1
+        version: 2.5.1
       uqr:
         specifier: ^0.1.3
         version: 0.1.3
@@ -333,6 +336,9 @@ importers:
       '@jabat/core':
         specifier: workspace:^
         version: link:../core
+      '@noble/hashes':
+        specifier: ^2.5.1
+        version: 2.5.1
       preact:
         specifier: ^11.3.0
         version: 11.3.0
