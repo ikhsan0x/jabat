@@ -1,6 +1,6 @@
 {
   "name": "@jabat/vanilla",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Connect button and modal of Jabat for any website, with or without a framework.",
   "keywords": [
     "wallet",

@@ -212,7 +212,9 @@ function Review({ send, network, transfer }: ReviewProps): ReactElement {
   const { asset, amount, to, name, fee, warnings } = transfer;
   const price = usePrice(feedOf(asset.token, network));
   const feePrice = usePrice(feedOf(null, network));
-  const { problem } = send;
+  const { problem, isMax, isChecking } = send;
+  // How much is left for the fee may be the problem, so everything has to be worked out anew.
+  const isOutdated = problem !== null && isMax;
   return (
     <div className="jabat-page jabat-form">
       <dl className="jabat-facts">
@@ -246,8 +248,14 @@ function Review({ send, network, transfer }: ReviewProps): ReactElement {
           {problem.message}
         </p>
       )}
-      <button type="button" className="jabat-button" onClick={() => void send.confirm(transfer)}>
-        {problem ? "Try again" : "Send"}
+      <button
+        type="button"
+        className="jabat-button"
+        disabled={isChecking}
+        aria-busy={isChecking}
+        onClick={() => void (isOutdated ? send.review(asset) : send.confirm(transfer))}
+      >
+        {isChecking ? "Checking" : isOutdated ? "Check again" : problem ? "Try again" : "Send"}
       </button>
     </div>
   );

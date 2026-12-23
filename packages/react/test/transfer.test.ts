@@ -148,7 +148,9 @@ describe("prepareTransfer", () => {
   it("leaves enough for the fee when everything is sent", async () => {
     const { amount, fee } = await prepare({ amount: "max" });
     expect(fee).toBe(21_000n * GWEI);
-    expect(amount).toBe(2n * ETHER - 2n * fee);
+    // Wallets made with viem ask for 2.4 times the fee, and prices can rise by an eighth meanwhile.
+    expect(2n * ETHER - amount).toBeGreaterThan((fee * 24n * 9n) / 80n);
+    expect(amount).toBe(2n * ETHER - 3n * fee);
     // All of a token, because the fee is paid with something else.
     expect((await prepare({ asset: dollars, amount: "max" })).amount).toBe(1_500_000n);
   });
@@ -157,7 +159,7 @@ describe("prepareTransfer", () => {
     chain.l1Fee = 77n * GWEI;
     const { amount, fee } = await prepare({ amount: "max" });
     expect(fee).toBe(21_077n * GWEI);
-    expect(amount).toBe(2n * ETHER - 2n * fee);
+    expect(amount).toBe(2n * ETHER - 3n * fee);
   });
 
   it("finds the address of a name, each time anew", async () => {

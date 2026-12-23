@@ -1,6 +1,6 @@
 {
   "name": "@jabat/relay",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Self-hostable relay that forwards encrypted Jabat messages.",
   "keywords": [
     "wallet",

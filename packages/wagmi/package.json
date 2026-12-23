@@ -1,6 +1,6 @@
 {
   "name": "@jabat/wagmi",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "wagmi connector for Jabat.",
   "keywords": [
     "wallet",

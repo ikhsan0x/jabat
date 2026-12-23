@@ -1,6 +1,6 @@
 {
   "name": "@jabat/core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Open protocol and SDK for connecting crypto wallets to apps.",
   "keywords": [
     "wallet",

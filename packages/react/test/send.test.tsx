@@ -200,8 +200,8 @@ describe("sending", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Amount").value).toBe("2");
     press("Continue");
     await screen.findByText("You send");
-    const amount = 2n * ETHER - 2n * 21_000n * 10n ** 9n;
-    expect(screen.getByText("1.999958 ETH")).toBeDefined();
+    const amount = 2n * ETHER - 3n * 21_000n * 10n ** 9n;
+    expect(screen.getByText("1.999937 ETH")).toBeDefined();
     press("Send");
     await screen.findByText("On its way");
     expect(onRequest.mock.lastCall?.[0]).toMatchObject({
@@ -268,6 +268,31 @@ describe("sending", () => {
     press("Try again");
     await screen.findByText("On its way");
     expect(onRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it("works everything out anew when the wallet finds that too little is left for the fee", async () => {
+    onRequest.mockImplementationOnce(() => {
+      throw new RpcError(-32603, "The total cost exceeds the balance");
+    });
+    await open();
+    press("Send");
+    type("To", friend);
+    press("Max");
+    press("Continue");
+    await screen.findByText("You send");
+    press("Send");
+    expect(await problem()).toContain("exceeds the balance");
+    // The fee has risen in the meantime.
+    chain.gasPrice = 2_000_000_000n;
+    press("Check again");
+    expect(await screen.findByText("1.999874 ETH")).toBeDefined();
+    expect(onRequest).toHaveBeenCalledOnce();
+    press("Send");
+    await screen.findByText("On its way");
+    const amount = 2n * ETHER - 3n * 21_000n * 2n * 10n ** 9n;
+    expect(onRequest.mock.lastCall?.[0]).toMatchObject({
+      params: [{ value: `0x${amount.toString(16)}` }],
+    });
   });
 
   it("starts over when the account changes, so that nothing is sent from another one", async () => {

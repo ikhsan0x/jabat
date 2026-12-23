@@ -76,8 +76,11 @@ const L1_FEE_ORACLE = "0x420000000000000000000000000000000000000F";
 const L1_FEE_UPPER_BOUND = "0xf1c7a58b";
 const TRANSACTION_SIZE = 200;
 
-/** What a wallet sets aside can be twice what a transaction costs, in case prices rise. */
-const FEE_RESERVE = 2n;
+/**
+ * A wallet only sends what leaves enough for the highest fee that it allows. That is usually twice the
+ * current one, and viem adds a fifth to it. The rest is for prices that rise while the user decides.
+ */
+const FEE_RESERVE = 3n;
 
 /** Addresses that nobody has the key for, but that people paste by accident. */
 const NOBODY: ReadonlySet<string> = new Set([
