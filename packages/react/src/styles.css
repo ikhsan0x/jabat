@@ -260,6 +260,27 @@
   filter: grayscale(1);
 }
 
+/* Shows only the logo of the network. */
+.jabat-network-button {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  width: auto;
+  padding: 0 8px 0 10px;
+  border-radius: 22px;
+}
+
+.jabat-network-button .jabat-tile {
+  width: 26px;
+  height: 26px;
+  font-size: 13px;
+}
+
+.jabat-network-button .jabat-glyph {
+  width: 14px;
+  height: 14px;
+}
+
 /* Connect dialog: the wallets on one side, the chosen one on the other. */
 
 .jabat-connect {
@@ -515,7 +536,7 @@
   display: grid;
 }
 
-.jabat-account .jabat-header:has(.jabat-back) {
+.jabat-account .jabat-header:has(.jabat-back, .jabat-network-button) {
   padding-inline-start: 8px;
 }
 
@@ -534,25 +555,10 @@
   padding: 4px 8px 20px;
 }
 
-.jabat-badged {
-  position: relative;
-}
-
-.jabat-badged > .jabat-avatar {
+.jabat-identity > .jabat-avatar {
   display: block;
-  width: 72px;
-  height: 72px;
-}
-
-.jabat-badged > .jabat-network-tile .jabat-tile {
-  position: absolute;
-  right: -4px;
-  bottom: -4px;
-  box-sizing: content-box;
-  width: 24px;
-  height: 24px;
-  border: 3px solid var(--jabat-surface);
-  font-size: 12px;
+  width: 64px;
+  height: 64px;
 }
 
 .jabat-identity > .jabat-account-name {
@@ -565,13 +571,39 @@
 }
 
 .jabat-identity > .jabat-short-address {
-  padding-top: 14px;
+  margin-top: 10px;
   color: var(--jabat-muted);
   font-weight: 500;
 }
 
+button.jabat-short-address {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+button.jabat-short-address:hover {
+  background: var(--jabat-hover);
+}
+
 .jabat-identity > .jabat-account-name + .jabat-short-address {
-  padding-top: 0;
+  margin-top: 0;
+}
+
+/* Easy to tap, without taking more room than the text. */
+.jabat-identity > button.jabat-short-address {
+  margin-block: 0 -10px;
+}
+
+.jabat-identity > .jabat-account-name + button.jabat-short-address {
+  margin-block: -10px;
 }
 
 .jabat-identity > .jabat-balance-line {
@@ -613,6 +645,10 @@
   padding: 0 8px 16px;
 }
 
+.jabat-actions:last-child {
+  padding-bottom: 0;
+}
+
 .jabat-action-tile {
   display: grid;
   justify-items: center;
@@ -638,13 +674,11 @@
   height: 20px;
 }
 
-.jabat-page .jabat-group,
-.jabat-page .jabat-rows {
+.jabat-page .jabat-group {
   border-top: 1px solid var(--jabat-border);
   padding-top: 8px;
 }
 
-.jabat-page .jabat-rows + .jabat-group,
 .jabat-page .jabat-group + .jabat-group {
   margin-top: 8px;
 }
@@ -722,6 +756,7 @@ a.jabat-row {
 
 .jabat-button:focus-visible,
 .jabat-icon-button:focus-visible,
+.jabat-identity > button.jabat-short-address:focus-visible,
 .jabat-action-tile:focus-visible,
 .jabat-link:focus-visible,
 .jabat-row:focus-visible,
@@ -811,22 +846,17 @@ a.jabat-row {
 
 /* Leaves room for what comes below the balance, or at least for a hint of it. */
 @media (max-height: 740px) {
-  .jabat-badged > .jabat-avatar {
+  .jabat-identity > .jabat-avatar {
     width: 52px;
     height: 52px;
-  }
-
-  .jabat-badged > .jabat-network-tile .jabat-tile {
-    width: 18px;
-    height: 18px;
   }
 
   .jabat-identity {
     padding: 0 8px 14px;
   }
 
-  .jabat-identity > .jabat-badged + p {
-    padding-top: 10px;
+  .jabat-identity > .jabat-avatar + * {
+    margin-top: 6px;
   }
 
   .jabat-identity > .jabat-balance-line {

@@ -84,7 +84,7 @@ describe("createJabat", () => {
     await waitFor(() => expect(dialog()).toBeNull());
 
     await act(() => jabat.open());
-    expect(dialog()?.textContent).toContain("Your account");
+    expect(dialog()?.textContent).toContain("Account0x");
     await act(() => jabat.open("receive"));
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
     expect(dialog()?.textContent).toContain(address);

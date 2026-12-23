@@ -232,7 +232,7 @@ describe("a wallet that only connects", () => {
     press("Sign in");
     await waitForStatus("signed-in");
     expect(screen.getByText("Signed in")).toBeDefined();
-    expect(screen.getByRole("dialog", { name: "Your account" })).toBeDefined();
+    expect(screen.getByRole("dialog", { name: "Account" })).toBeDefined();
   });
 
   it("can connect while the server is away", async () => {
@@ -264,7 +264,9 @@ describe("a wallet that only connects", () => {
   it("can sign out and stay connected", async () => {
     await connect();
     await act(() => latest.signIn());
-    act(() => latest.signOut());
+    press(/^Connected account/);
+    press("Settings");
+    press(/^Sign out/);
     expect(latest).toMatchObject({ status: "connected", signInStatus: "signed-out" });
     await waitFor(() => expect(server.address).toBeNull());
     expect(button("Sign in")).toBeDefined();

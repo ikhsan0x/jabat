@@ -403,6 +403,7 @@ describe("the passkey wallet", () => {
     first.unmount();
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: `Connected account ${address}` }));
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     for (const [name, page] of [
       [/^Backup/, "backup"],
       [/^Recovery phrase/, "phrase"],

@@ -7,6 +7,9 @@ interface DialogProps {
   readonly onClose: () => void;
   /** Shows a back button. In the connect dialog, only on narrow screens. */
   readonly onBack?: (() => void) | undefined;
+  /** Buttons before the title, and after it. */
+  readonly start?: ReactNode;
+  readonly end?: ReactNode;
   readonly children: ReactNode;
 }
 
@@ -16,6 +19,8 @@ export function Dialog({
   className = "",
   onClose,
   onBack,
+  start,
+  end,
   children,
 }: DialogProps): ReactElement {
   const ref = useRef<HTMLDialogElement>(null);
@@ -52,7 +57,9 @@ export function Dialog({
             <Glyph name="back" />
           </button>
         )}
+        {start}
         <h2 id={titleId}>{title}</h2>
+        {end}
         <button
           type="button"
           className="jabat-icon-button jabat-close"

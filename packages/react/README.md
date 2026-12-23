@@ -36,7 +36,8 @@ const config = {
 ```
 
 The wallet runs on a website of its own, and Jabat opens its window when it is needed: to connect, and for
-every request. Once connected, the account window leads to the backup, the recovery phrase and the passkeys.
+every request. Once connected, the settings in the account window lead to the backup, the recovery phrase and
+the passkeys.
 All of that happens in the wallet, so your app never sees a key.
 
 Browsers open windows only right after a click. Call `session.request` directly from one. If the window is

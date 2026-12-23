@@ -89,7 +89,7 @@ describe("the account window", () => {
     render(<App />);
     await connect([`${ethereum}:${first}`]);
     openAccount();
-    const dialog = within(screen.getByRole("dialog", { name: "Your account" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Account" }));
     expect(await dialog.findByText("2 ETH")).toBeDefined();
     expect(dialog.getByRole("link", { name: "Explorer" }).getAttribute("href")).toBe(
       `https://etherscan.io/address/${first}`,
@@ -133,7 +133,7 @@ describe("the account window", () => {
     expect(await dialog.findByText("$3,109.82")).toBeDefined();
     expect(dialog.getByText("alice.eth")).toBeDefined();
     expect(dialog.getByText("0x1111…1111")).toBeDefined();
-    fireEvent.click(button(/^Account\s*1 of 2/));
+    fireEvent.click(button("Change account, now 1 of 2"));
     expect(await screen.findByRole("button", { name: /^alice.eth/ })).toBeDefined();
     expect(button(/^Account 2/)).toBeDefined();
 
@@ -184,7 +184,7 @@ describe("the account window", () => {
     expect(screen.getByText(first)).toBeDefined();
     expect(screen.getByText(/Send only what is on Ethereum/)).toBeDefined();
     fireEvent.click(button("Back"));
-    expect(screen.getByRole("dialog", { name: "Your account" })).toBeDefined();
+    expect(screen.getByRole("dialog", { name: "Account" })).toBeDefined();
   });
 
   it("switches between accounts, and remembers the choice", async () => {
@@ -192,10 +192,10 @@ describe("the account window", () => {
     const { unmount } = render(<App />);
     await connect(accounts);
     openAccount();
-    fireEvent.click(button(/^Account\s*1 of 2/));
+    fireEvent.click(button("Change account, now 1 of 2"));
     fireEvent.click(button(/^Account 2/));
     expect(latest.address).toBe(second);
-    expect(button(/^Account\s*2 of 2/)).toBeDefined();
+    expect(button("Change account, now 2 of 2")).toBeDefined();
     unmount();
     render(<App />);
     await waitFor(() => expect(latest.address).toBe(second));
@@ -219,13 +219,25 @@ describe("networks", () => {
     await expect(latest.switchChain(sepolia)).rejects.toMatchObject({ code: "invalid_argument" });
   });
 
+  it("can be changed from the account window, which stays open", async () => {
+    render(<App />);
+    await connect([`${ethereum}:${first}`, `${optimism}:${first}`]);
+    openAccount();
+    fireEvent.click(button("Change network, now Ethereum"));
+    fireEvent.click(button(/^OP Mainnet/));
+    expect(await screen.findByRole("button", { name: /now OP Mainnet$/ })).toBeDefined();
+    expect(screen.getByRole("dialog", { name: "Account" })).toBeDefined();
+    // There is nothing to set for a phone wallet.
+    expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
+  });
+
   it("are not offered if the app uses only one", async () => {
     config = { ...config, chains: [ethereum] };
     render(<App />);
     await connect([`${ethereum}:${first}`]);
     expect(screen.queryByRole("button", { name: /^Network/ })).toBeNull();
     openAccount();
-    expect(screen.queryByRole("button", { name: /^Network/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Change network/ })).toBeNull();
   });
 
   describe("with an extension", () => {

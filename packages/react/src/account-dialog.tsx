@@ -16,14 +16,16 @@ import type { Balance } from "./use-balance.ts";
 import { useName } from "./use-name.ts";
 import { useWalletInUse, WaitingPane } from "./wallet-in-use.tsx";
 
-export type AccountView = "account" | "networks" | "accounts" | "receive" | "activity" | "sign-in";
+export type AccountView =
+  "account" | "networks" | "accounts" | "receive" | "activity" | "settings" | "sign-in";
 
 const TITLES: Readonly<Record<AccountView, string>> = {
-  account: "Your account",
+  account: "Account",
   networks: "Choose a network",
   accounts: "Choose an account",
   receive: "Receive",
   activity: "Activity",
+  settings: "Settings",
   "sign-in": "Sign in",
 };
 
@@ -39,7 +41,8 @@ interface AccountDialogProps {
 
 /** Everything about the connection that the user can see and change. */
 export function AccountDialog({ start, balance, onClose }: AccountDialogProps): ReactElement {
-  const { passkeyWallet, walletWindow, signInStatus } = useJabat();
+  const { passkeyWallet, walletWindow, signInStatus, chainId } = useJabat();
+  const { config, networkOf } = useJabatStore();
   const [view, setView] = useState(start);
   const back = (): void => setView("account");
   /** Goes back to where the choice was made from. */
@@ -59,6 +62,25 @@ export function AccountDialog({ start, balance, onClose }: AccountDialogProps): 
       className="jabat-account"
       onClose={onClose}
       onBack={view === start ? undefined : back}
+      start={
+        view === "account" &&
+        config.chains.length > 1 && (
+          <NetworkButton network={networkOf(chainId ?? "")} onClick={() => setView("networks")} />
+        )
+      }
+      end={
+        view === "account" &&
+        (passkeyWallet !== null || signInStatus === "signed-in") && (
+          <button
+            type="button"
+            className="jabat-icon-button"
+            aria-label="Settings"
+            onClick={() => setView("settings")}
+          >
+            <Glyph name="settings" />
+          </button>
+        )
+      }
     >
       {isWaiting ? (
         <WaitingPane onOpen={onClose} />
@@ -72,6 +94,8 @@ export function AccountDialog({ start, balance, onClose }: AccountDialogProps): 
         <ReceivePane />
       ) : view === "sign-in" ? (
         <SignInPane dismissLabel="Not now" onDismiss={finish} />
+      ) : view === "settings" ? (
+        <Settings onDone={finish} />
       ) : (
         <div className="jabat-page">
           <ActivityList limit={Number.POSITIVE_INFINITY} />
@@ -81,14 +105,34 @@ export function AccountDialog({ start, balance, onClose }: AccountDialogProps): 
   );
 }
 
+interface NetworkButtonProps {
+  readonly network: Network;
+  readonly onClick: () => void;
+}
+
+/** Only the logo, because the name is on the next page and takes much room. */
+function NetworkButton({ network, onClick }: NetworkButtonProps): ReactElement {
+  return (
+    <button
+      type="button"
+      className="jabat-icon-button jabat-network-button"
+      aria-label={`Change network, now ${network.name}`}
+      title={network.name}
+      onClick={onClick}
+    >
+      <NetworkTile network={network} />
+      <Glyph name="down" />
+    </button>
+  );
+}
+
 interface OverviewProps {
   readonly balance: Balance;
   readonly onOpen: (view: AccountView) => void;
 }
 
 function Overview({ balance, onOpen }: OverviewProps): ReactElement | null {
-  const { accounts, chainId, address, passkeyWallet, activity, signInStatus, disconnect } =
-    useJabat();
+  const { accounts, chainId, address, activity, signInStatus, disconnect } = useJabat();
   const wallet = useWalletInUse();
   const { config, networkOf } = useJabatStore();
   const name = useName();
@@ -101,14 +145,24 @@ function Overview({ balance, onOpen }: OverviewProps): ReactElement | null {
     <>
       <div className="jabat-page">
         <div className="jabat-identity">
-          <span className="jabat-badged">
-            <Avatar address={address} />
-            <NetworkTile network={network} />
-          </span>
+          <Avatar address={address} />
           {name && <p className="jabat-account-name">{name}</p>}
-          <p className="jabat-short-address" title={address}>
-            {shorten(address)}
-          </p>
+          {addresses.length > 1 ? (
+            <button
+              type="button"
+              className="jabat-short-address"
+              aria-label={`Change account, now ${addresses.indexOf(address) + 1} of ${addresses.length}`}
+              title={address}
+              onClick={() => onOpen("accounts")}
+            >
+              {shorten(address)}
+              <Glyph name="down" />
+            </button>
+          ) : (
+            <p className="jabat-short-address" title={address}>
+              {shorten(address)}
+            </p>
+          )}
           <BalanceLine balance={balance} />
         </div>
         <div className="jabat-actions">
@@ -130,28 +184,6 @@ function Overview({ balance, onOpen }: OverviewProps): ReactElement | null {
             onClick={() => onOpen("sign-in")}
           />
         )}
-        {(config.chains.length > 1 || addresses.length > 1) && (
-          <section className="jabat-rows" aria-label="In use">
-            {config.chains.length > 1 && (
-              <Row
-                tile={<NetworkTile network={network} />}
-                name="Network"
-                action={network.name}
-                hasMore
-                onClick={() => onOpen("networks")}
-              />
-            )}
-            {addresses.length > 1 && (
-              <Row
-                tile={<Avatar address={address} />}
-                name="Account"
-                action={`${addresses.indexOf(address) + 1} of ${addresses.length}`}
-                hasMore
-                onClick={() => onOpen("accounts")}
-              />
-            )}
-          </section>
-        )}
         {activity.length > 0 && (
           <Group title="Activity">
             <ActivityList limit={LATEST} />
@@ -165,7 +197,6 @@ function Overview({ balance, onOpen }: OverviewProps): ReactElement | null {
             )}
           </Group>
         )}
-        {passkeyWallet && <ManageGroup />}
       </div>
       <div className="jabat-footer">
         {wallet.tile}
@@ -431,15 +462,28 @@ const PAGES: readonly { page: PasskeyWalletPage; name: string; note: string }[] 
   { page: "passkeys", name: "Passkeys", note: "Add a device, or remove one" },
 ];
 
-/** What the user can do in their wallet. The wallet does it, so the app never sees any of it. */
-function ManageGroup(): ReactElement {
-  const { openPasskeyWallet } = useJabat();
+/** What people rarely need. */
+function Settings({ onDone }: { readonly onDone: () => void }): ReactElement {
+  const { passkeyWallet, signInStatus, openPasskeyWallet, signOut } = useJabat();
+  const { metadata } = useJabatStore().config;
   return (
-    <Group title="Manage wallet">
-      {PAGES.map(({ page, name, note }) => (
-        <Row key={page} name={name} note={note} hasMore onClick={() => openPasskeyWallet(page)} />
-      ))}
-    </Group>
+    <div className="jabat-page">
+      {/* The wallet does all of it, so the app never sees a key. */}
+      {passkeyWallet &&
+        PAGES.map(({ page, name, note }) => (
+          <Row key={page} name={name} note={note} hasMore onClick={() => openPasskeyWallet(page)} />
+        ))}
+      {signInStatus === "signed-in" && (
+        <Row
+          name="Sign out"
+          note={`Leave ${metadata.name}, but stay connected`}
+          onClick={() => {
+            signOut();
+            onDone();
+          }}
+        />
+      )}
+    </div>
   );
 }
 
