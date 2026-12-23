@@ -2,6 +2,10 @@
 
 The [Jabat](https://github.com/ikhsan0x/jabat) protocol, for apps and wallets. Experimental and not audited.
 
+```bash
+npm install @jabat/core
+```
+
 ## In an app
 
 ```ts

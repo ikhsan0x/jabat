@@ -18,8 +18,7 @@
     "website": "pnpm build && pnpm --filter @jabat/example-react-app build && pnpm --filter @jabat/website build",
     "demo": "pnpm build && pnpm --filter @jabat/example-react-app start",
     "changeset": "changeset",
-    "version-packages": "changeset version",
-    "release": "pnpm check && changeset publish"
+    "version-packages": "changeset version"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",

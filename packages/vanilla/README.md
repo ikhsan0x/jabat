@@ -9,7 +9,8 @@ See it on a [page without a build](https://jabat.kevincode.space/vanilla/).
 
 ## With a script tag
 
-`jabat.global.js` is one file with everything in it, about 215 kB compressed. A third of that is the list of known tokens and their icons. It puts `Jabat` into the page:
+`jabat.global.js` is one file with everything in it, about 215 kB compressed. The list of known tokens and their icons
+make up a quarter of that. The file puts `Jabat` into the page:
 
 ```html
 <div id="wallet"></div>

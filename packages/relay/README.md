@@ -6,7 +6,13 @@ cannot read messages, and writes no logs about its clients. Experimental and not
 
 ## Run it
 
-With Docker, from the root of this repository:
+With Node.js 22 or later:
+
+```bash
+npx @jabat/relay
+```
+
+Or with Docker, from the root of the repository:
 
 ```bash
 docker build -f packages/relay/Dockerfile -t jabat-relay .
@@ -14,12 +20,6 @@ docker build -f packages/relay/Dockerfile -t jabat-relay .
 
 ```bash
 docker run -p 127.0.0.1:8787:8787 jabat-relay
-```
-
-Or with Node.js, after `pnpm build`:
-
-```bash
-node packages/relay/dist/cli.js
 ```
 
 | Variable                | Default                          | Meaning                                                                                 |

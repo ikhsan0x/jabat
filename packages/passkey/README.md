@@ -3,6 +3,10 @@
 Crypto wallets that open with a fingerprint, for [Jabat](https://github.com/ikhsan0x/jabat) and any other
 wallet that runs in a browser. Experimental and not audited. Do not use it to protect real funds yet.
 
+```bash
+npm install @jabat/passkey
+```
+
 - **No password and no app.** The user's fingerprint, face or screen lock opens the wallet.
 - **Backup in the user's own Google Drive**, encrypted, so that Google cannot open it.
 - **A recovery phrase** (BIP-39) that works without either, and in other wallets.

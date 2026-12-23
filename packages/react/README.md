@@ -1,6 +1,33 @@
 # @jabat/react
 
-React bindings for [Jabat](https://github.com/ikhsan0x/jabat). Experimental and not audited.
+The connect button and the windows of [Jabat](https://github.com/ikhsan0x/jabat) for React. Experimental and not
+audited.
+
+```bash
+npm install @jabat/react
+```
+
+```tsx
+import { ConnectButton, JabatProvider } from "@jabat/react";
+import "@jabat/react/styles.css";
+
+const config = {
+  relayUrl: "wss://relay.example.com",
+  metadata: { name: "My app", url: "https://app.example.com" },
+  chains: ["eip155:1"],
+};
+
+export function App() {
+  return (
+    <JabatProvider config={config}>
+      <ConnectButton />
+    </JabatProvider>
+  );
+}
+```
+
+The relay is a small server that you [run yourself](https://github.com/ikhsan0x/jabat/tree/main/packages/relay). It
+carries the messages between your app and phone wallets, and cannot read them.
 
 - `JabatProvider` holds the connection. It reads `config` once, when it mounts.
 - `useJabat()` returns the connection and the functions that change it, see [below](#the-hook).
