@@ -2,14 +2,14 @@
 
 The front page, the documentation and the example app, at [jabat.kevincode.space](https://jabat.kevincode.space).
 
-| Part                                     | Made from                                                             |
-| ---------------------------------------- | --------------------------------------------------------------------- |
-| Front page                               | `src/landing.html`, with drawings and examples from `landing.ts`      |
-| `/docs/`                                 | The Markdown files of the repository, as listed in `pages.ts`         |
-| `/terms` and `/privacy`                  | [terms.md](terms.md) and [privacy.md](privacy.md)                     |
-| `/demo`, `/wallet` and `/passkey`        | [The example app](../examples/react-app)                              |
-| `/vanilla/`                              | [The example without a framework](../examples/vanilla)                |
-| The logo                                 | `brand.ts`, see [brand](../brand)                                     |
+| Part                              | Made from                                                        |
+| --------------------------------- | ---------------------------------------------------------------- |
+| Front page                        | `src/landing.html`, with drawings and examples from `landing.ts` |
+| `/docs/`                          | The Markdown files of the repository, as listed in `pages.ts`    |
+| `/terms` and `/privacy`           | [terms.md](terms.md) and [privacy.md](privacy.md)                |
+| `/demo`, `/wallet` and `/passkey` | [The example app](../examples/react-app)                         |
+| `/vanilla/`                       | [The example without a framework](../examples/vanilla)           |
+| The logo                          | `brand.ts`, see [brand](../brand)                                |
 
 The examples on the front page come from the documentation, so edit them there. The build fails if a link leads nowhere.
 
