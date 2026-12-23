@@ -11,6 +11,7 @@
     "build": "pnpm --filter \"./packages/*\" run build",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:browser": "pnpm website && pnpm --filter @jabat/e2e test",
     "typecheck": "pnpm -r run typecheck",
     "lint": "biome check .",
     "format": "biome check --write .",

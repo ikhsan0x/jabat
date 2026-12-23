@@ -13,6 +13,16 @@ pnpm check
 `pnpm check` runs what CI runs: lint, type checks, tests and build. `pnpm format` fixes most lint
 findings, and `pnpm demo` starts the example app with a demo wallet.
 
+What users do in a browser has tests of its own, in [e2e](e2e). They need Chromium, which you install once:
+
+```bash
+pnpm --filter @jabat/e2e exec playwright install --only-shell chromium
+```
+
+```bash
+pnpm test:browser
+```
+
 A few tests of the relay need Redis, and are skipped without it. To run them too, start one and tell the
 tests where it is:
 
@@ -27,7 +37,7 @@ TEST_REDIS_URL=redis://localhost:6379 pnpm test
 ## Pull requests
 
 - Open an issue first for anything that changes the protocol or a public API.
-- Add a test that fails without your change.
+- Add a test that fails without your change. If users would see the difference, add one to [e2e](e2e) as well.
 - Run `pnpm changeset` if the change affects a published package.
 - Write code comments and documentation in English.
 

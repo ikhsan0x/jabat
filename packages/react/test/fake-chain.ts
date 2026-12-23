@@ -26,6 +26,7 @@ const resolverAbi = parseAbi([
 interface FakeToken {
   readonly decimals: number;
   readonly balances: Record<string, bigint>;
+  readonly symbol?: string;
   /** What `transfer` answers. Old tokens answer nothing. */
   answer?: Hex;
 }
@@ -123,6 +124,10 @@ export class FakeChain {
     const { functionName, args } = decodeFunctionData({ abi: erc20Abi, data });
     if (functionName === "decimals") {
       return encodeFunctionResult({ abi: erc20Abi, functionName, result: token.decimals });
+    }
+    if (functionName === "symbol") {
+      if (token.symbol === undefined) throw new Refusal("execution reverted");
+      return encodeFunctionResult({ abi: erc20Abi, functionName, result: token.symbol });
     }
     if (functionName === "balanceOf") {
       const result = token.balances[args[0].toLowerCase()] ?? 0n;
