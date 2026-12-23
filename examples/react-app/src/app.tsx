@@ -5,6 +5,7 @@ import "@jabat/react/styles.css";
 import "./page.css";
 import { networks } from "./networks.ts";
 import { RELAY_URL } from "./relay.ts";
+import { signIn } from "./sign-in.ts";
 
 const config: JabatConfig = {
   relayUrl: RELAY_URL,
@@ -16,6 +17,7 @@ const config: JabatConfig = {
   // The last one is Sepolia, a test network. The fingerprint wallet uses only that.
   chains: ["eip155:1", "eip155:10", "eip155:11155111"],
   networks,
+  signIn,
   passkeyWallet: { name: "Fingerprint wallet", url: "/passkey.html" },
 };
 
@@ -45,6 +47,7 @@ function App(): ReactElement {
       </header>
       {status === "connected" ? (
         <>
+          <Membership />
           <SignMessage />
           <SendTransaction />
         </>
@@ -94,6 +97,27 @@ function Instructions(): ReactElement {
         </dd>
       </dl>
     </>
+  );
+}
+
+/** What only somebody who signed in can do. */
+function Membership(): ReactElement {
+  const { signInStatus, signOut } = useJabat();
+  if (signInStatus !== "signed-in") {
+    return (
+      <p>
+        You are connected, but not signed in. An app that keeps something for you needs to know that
+        the account is yours. Open your account and choose <b>Sign in</b> to prove it.
+      </p>
+    );
+  }
+  return (
+    <section>
+      <p>You are signed in. The server of this demo has checked that the account is yours.</p>
+      <button type="button" className="jabat-button jabat-secondary" onClick={signOut}>
+        Sign out
+      </button>
+    </section>
   );
 }
 

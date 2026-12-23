@@ -66,6 +66,29 @@ const resumed = resumeAppSession(localStorage.getItem("session") ?? "");
 What `save()` returns contains the key of the session. A script that can read it can send requests to the
 wallet, which the user still has to approve.
 
+## Signing in
+
+`createPairing` takes a `signIn` request, so that the wallet can sign in while it connects. Wallets that do not
+support it only connect, and then `requestSignIn` asks them separately:
+
+```ts
+import { createPairing, requestSignIn } from "@jabat/core";
+
+const signIn = {
+  domain: location.host,
+  uri: location.origin,
+  nonce: await getNonceFromYourServer(),
+  issuedAt: new Date().toISOString(),
+};
+const pairing = await createPairing({ relayUrl, metadata, chains, signIn });
+const session = await pairing.approval;
+const [account] = session.accounts;
+const { message, signature } = session.signIn ?? (await requestSignIn(session, account, signIn));
+```
+
+Your server checks the result with `@jabat/core/sign-in`, which is small and does not contain the protocol. See
+[how to do that](https://github.com/ikhsan0x/jabat/tree/main/packages/react#signing-in).
+
 ## In a wallet
 
 See [docs/WALLETS.md](https://github.com/ikhsan0x/jabat/blob/main/docs/WALLETS.md).
@@ -75,3 +98,4 @@ See [docs/WALLETS.md](https://github.com/ikhsan0x/jabat/blob/main/docs/WALLETS.m
 - `JabatError`: the connection failed. Its `code` says why, for example `rejected` or `timeout`.
 - `RpcError`: the wallet answered a request with an error. Its `code` is a JSON-RPC or EIP-1193
   code, such as 4001 when the user declined.
+- `SignInError`: the user did not sign in. Its `code` says why, for example `wrong_nonce` or `expired`.

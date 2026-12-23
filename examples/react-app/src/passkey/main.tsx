@@ -2,14 +2,15 @@
  * A wallet that opens with a fingerprint. Its keys and signatures are real, but it only connects to
  * a test network. A real wallet needs a domain of its own, where no app runs.
  */
-import { RpcError, type WalletRequest } from "@jabat/core";
+import { RpcError } from "@jabat/core";
 import { completeGoogleSignIn, takeMovedVault } from "@jabat/passkey";
 import type { PasskeyWalletPage } from "@jabat/react";
 import { type ReactElement, StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import type { HDAccount } from "viem/accounts";
 import "@jabat/react/styles.css";
 import "../page.css";
-import { useConnection } from "../connection.ts";
+import { isHonest, useConnection } from "../connection.ts";
 import { OpenLink, ProposalView, RequestView } from "../connection-views.tsx";
 import { isBackedUp, ManagePage, Overview } from "./manage.tsx";
 import { signRequest, TEST_CHAIN } from "./signer.ts";
@@ -40,10 +41,11 @@ function Wallet(): ReactElement {
   const [page, setPage] = useState<PasskeyWalletPage | null>(null);
   const [isExpected, setIsExpected] = useState(false);
 
-  const sign = async (asked: WalletRequest): Promise<string> => {
+  /** Asks for the fingerprint, and has the account sign something. */
+  const signWith = async (task: (account: HDAccount) => Promise<string>): Promise<string> => {
     setIsSigning(true);
     try {
-      return await wallet.unlock((_, account) => signRequest(account, asked));
+      return await wallet.unlock((_, account) => task(account));
     } catch (error) {
       throw error instanceof RpcError ? error : new Error(explain(error));
     } finally {
@@ -52,7 +54,7 @@ function Wallet(): ReactElement {
   };
   const connection = useConnection({
     storageKey: "jabat-passkey-session",
-    sign,
+    sign: (asked) => signWith((account) => signRequest(account, asked)),
     isOnlyWhileVisible: true,
   });
   const { proposal, session, request, notice } = connection;
@@ -69,11 +71,14 @@ function Wallet(): ReactElement {
     return () => window.removeEventListener("hashchange", follow);
   }, []);
 
-  /** Connecting is like logging in, so it takes a fingerprint, once for each visit. */
+  /** Connecting takes a fingerprint, either to sign in or else once for each visit. */
   const connect = async (): Promise<void> => {
-    if (!record) return;
-    if (!wallet.isUnlocked && !(await wallet.run(() => wallet.unlock(() => true)))) return;
-    const isConnected = await connection.approve([`${TEST_CHAIN}:${record.address}`]);
+    if (!record || !proposal) return;
+    const isProven = wallet.isUnlocked || isHonest(proposal);
+    if (!isProven && !(await wallet.run(() => wallet.unlock(() => true)))) return;
+    const isConnected = await connection.approve([`${TEST_CHAIN}:${record.address}`], (message) =>
+      signWith((account) => account.signMessage({ message })),
+    );
     if (isConnected && isBackedUp(record)) closeWindow();
   };
 
@@ -97,6 +102,7 @@ function Wallet(): ReactElement {
         </>
       ) : request ? (
         <RequestView
+          appUrl={session?.metadata.url ?? ""}
           request={request}
           isBusy={isSigning}
           onAnswer={(isApproved) => void answer(isApproved)}
@@ -104,7 +110,7 @@ function Wallet(): ReactElement {
       ) : proposal ? (
         <ProposalView
           proposal={proposal}
-          isBusy={wallet.isBusy || !proposal.chains.includes(TEST_CHAIN)}
+          isBusy={wallet.isBusy || isSigning || !proposal.chains.includes(TEST_CHAIN)}
           onApprove={() => void connect()}
           onReject={() => void connection.reject().then(closeWindow)}
         >

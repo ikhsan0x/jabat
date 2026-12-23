@@ -37,7 +37,14 @@ export function StoreProvider({
 export type UseJabatResult = JabatState &
   Pick<
     JabatStore,
-    "connect" | "cancel" | "disconnect" | "switchChain" | "selectAccount" | "openPasskeyWallet"
+    | "connect"
+    | "cancel"
+    | "disconnect"
+    | "switchChain"
+    | "selectAccount"
+    | "openPasskeyWallet"
+    | "signIn"
+    | "signOut"
   >;
 
 /** @internal */
@@ -52,6 +59,7 @@ export function useJabat(): UseJabatResult {
   const store = useJabatStore();
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, () => INITIAL_STATE);
   const { connect, cancel, disconnect, switchChain, selectAccount, openPasskeyWallet } = store;
+  const { signIn, signOut } = store;
   return {
     ...state,
     connect,
@@ -60,5 +68,7 @@ export function useJabat(): UseJabatResult {
     switchChain,
     selectAccount,
     openPasskeyWallet,
+    signIn,
+    signOut,
   };
 }

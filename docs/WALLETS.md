@@ -51,6 +51,29 @@ session.onDisconnect(() => secureStorage.delete("jabat-session"));
 
 After `approve`, tell the user to go back to the app if it is on the same phone.
 
+## Signing in at the same time
+
+Many apps ask the user to sign a message right after connecting, to prove to their server that the account is
+theirs. Do both in one step, so that nobody has to approve twice:
+
+```ts
+import { createSignInMessage } from "@jabat/core";
+
+const account = "eip155:1:0x1111111111111111111111111111111111111111";
+let signIn;
+if (proposal.signIn && proposal.signIn.domain === new URL(proposal.metadata.url).host) {
+  // Show it before you ask: "You also sign in to app.example.com".
+  const message = createSignInMessage({ ...proposal.signIn, account });
+  signIn = { message, signature: await signMessage(account, message) };
+}
+const signedIn = await proposal.approve({ accounts: [account], signIn, ...options });
+```
+
+- **Sign with the account that the user chose.** The app starts with that one.
+- **Leave it out if the domain is another one**, or if the user does not want it. The connection works without it,
+  and the app asks again if it needs to.
+- `signMessage` is what you do for `personal_sign`, or for `solana_signMessage` on a Solana chain.
+
 ## Coming back to a session
 
 A session lasts up to seven days. Pick it up again whenever your wallet starts:

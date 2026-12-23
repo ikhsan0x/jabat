@@ -1,7 +1,11 @@
 {
   "name": "jabat-demo",
+  "main": "worker.ts",
   "compatibility_date": "2026-12-01",
+  // The script only runs for what is not one of the files.
   "assets": { "directory": "./dist" },
+  "vars": { "DOMAIN": "jabat.kevincode.space" },
+  "secrets": { "required": ["SESSION_SECRET"] },
   "routes": [{ "pattern": "jabat.kevincode.space", "custom_domain": true }],
   "workers_dev": false
 }

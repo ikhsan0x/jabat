@@ -1,20 +1,31 @@
-/** A stand-in for a real wallet. It holds no keys, and its signatures are fake. */
+/** A stand-in for a real wallet. Its key is a throwaway, which signs messages but no transactions. */
 import { RpcError } from "@jabat/core";
 import { type ReactElement, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import type { Hex } from "viem";
+import { generatePrivateKey, type PrivateKeyAccount, privateKeyToAccount } from "viem/accounts";
 import "@jabat/react/styles.css";
 import "./page.css";
 import { useConnection } from "./connection.ts";
 import { OpenLink, ProposalView, RequestView } from "./connection-views.tsx";
 
-const ADDRESS = "0xdE300000000000000000000000000000000000A1";
-const FAKE_SIGNATURE = `0x${"de".repeat(65)}`;
+const KEY_NAME = "jabat-demo-wallet-key";
+
+/** Returns the account of this browser. A real wallet never stores a key like this. */
+function openAccount(): PrivateKeyAccount {
+  const key = localStorage.getItem(KEY_NAME) ?? generatePrivateKey();
+  localStorage.setItem(KEY_NAME, key);
+  return privateKeyToAccount(key as Hex);
+}
+
+const account = openAccount();
 
 function Wallet(): ReactElement {
   const { proposal, session, request, notice, open, approve, reject } = useConnection({
     storageKey: "jabat-demo-wallet",
-    sign: async ({ method }) => {
-      if (method === "personal_sign") return FAKE_SIGNATURE;
+    sign: async ({ method, params }) => {
+      const [raw] = Array.isArray(params) ? params : [];
+      if (method === "personal_sign") return account.signMessage({ message: { raw } });
       throw new RpcError(4200, `This demo wallet does not support ${method}`);
     },
   });
@@ -36,8 +47,8 @@ function Wallet(): ReactElement {
       {!proposal && !session && (
         <>
           <p>
-            A stand-in for a real wallet, for trying <a href="/">the Jabat demo</a>. It holds no
-            keys, and its signatures are fake. For one that really signs, see the{" "}
+            A stand-in for a real wallet, for trying <a href="/">the Jabat demo</a>. Its key is a
+            throwaway that signs messages, but no transactions. For one that does, see the{" "}
             <a href="/passkey.html">fingerprint wallet</a>.
           </p>
           <OpenLink onOpen={(uri) => void open(uri)} />
@@ -49,7 +60,10 @@ function Wallet(): ReactElement {
           proposal={proposal}
           onApprove={() => {
             const chains = proposal.chains.filter((chain) => chain.startsWith("eip155:"));
-            void approve(chains.map((chain) => `${chain}:${ADDRESS}`));
+            void approve(
+              chains.map((chain) => `${chain}:${account.address}`),
+              (message) => account.signMessage({ message }),
+            );
           }}
           onReject={() => void reject()}
         />
@@ -59,7 +73,11 @@ function Wallet(): ReactElement {
         <p>Connected to {session.metadata.name}. Its requests appear here.</p>
       )}
       {request && (
-        <RequestView request={request} onAnswer={(isApproved) => void request.answer(isApproved)} />
+        <RequestView
+          appUrl={session?.metadata.url ?? ""}
+          request={request}
+          onAnswer={(isApproved) => void request.answer(isApproved)}
+        />
       )}
       <output>{notice}</output>
     </main>

@@ -1,4 +1,5 @@
 import { isRecord } from "./protocol.ts";
+import { isSignInRequest, type SignInProof, type SignInRequest } from "./sign-in.ts";
 
 /** How an app describes itself. Self-declared: wallets must not present it as verified. */
 export interface AppMetadata {
@@ -10,10 +11,24 @@ export interface AppMetadata {
 
 /** Messages of a pairing, encrypted with keys that anyone with the URI can derive. */
 export type PairingMessage =
-  | { type: "proposal"; publicKey: string; metadata: AppMetadata; chains: string[] }
+  | {
+      type: "proposal";
+      publicKey: string;
+      metadata: AppMetadata;
+      chains: string[];
+      /** What to sign along with the approval, so that the user is not asked twice. */
+      signIn?: SignInRequest;
+    }
   | { type: "cancel" }
   /** `lifetime` is how many seconds the session may last. */
-  | { type: "approve"; publicKey: string; accounts: string[]; lifetime: number }
+  | {
+      type: "approve";
+      publicKey: string;
+      accounts: string[];
+      lifetime: number;
+      /** Wallets that do not know about it leave it out. */
+      signIn?: SignInProof;
+    }
   | { type: "reject" };
 
 /** Messages of a session, encrypted with keys that only the two peers can derive. */
@@ -72,21 +87,28 @@ export function parseMetadata(value: unknown): AppMetadata | null {
   };
 }
 
+function isSignInProof(value: unknown): value is SignInProof {
+  return (
+    isRecord(value) && typeof value.message === "string" && typeof value.signature === "string"
+  );
+}
+
 /** Validates a decrypted message of a pairing. */
 export function parsePairingMessage(value: unknown): PairingMessage | null {
   if (!isRecord(value)) return null;
-  const { type, publicKey, chains, accounts, lifetime } = value;
+  const { type, publicKey, chains, accounts, lifetime, signIn } = value;
   if (type === "cancel" || type === "reject") return { type };
   if (!matches(publicKey, PUBLIC_KEY)) return null;
   if (type === "proposal") {
     const metadata = parseMetadata(value.metadata);
     if (!metadata || !isNonEmptyArrayOf(chains, isChainId)) return null;
-    return { type, publicKey, metadata, chains };
+    // A wallet can always connect without it, so a request that is malformed does no harm.
+    return { type, publicKey, metadata, chains, ...(isSignInRequest(signIn) && { signIn }) };
   }
   if (type === "approve") {
     if (!isNonEmptyArrayOf(accounts, isAccountId)) return null;
     if (typeof lifetime !== "number" || !(lifetime > 0)) return null;
-    return { type, publicKey, accounts, lifetime };
+    return { type, publicKey, accounts, lifetime, ...(isSignInProof(signIn) && { signIn }) };
   }
   return null;
 }

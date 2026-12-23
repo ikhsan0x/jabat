@@ -17,6 +17,7 @@ import {
 } from "./saved-session.ts";
 import type { WalletRequest } from "./session.ts";
 import { SessionLink } from "./session-link.ts";
+import type { SignInProof, SignInRequest } from "./sign-in.ts";
 import { type ConnectTransport, WebSocketTransport } from "./transport.ts";
 import { type PairingParams, parsePairingUri } from "./uri.ts";
 
@@ -58,6 +59,8 @@ export interface OpenPairingOptions {
 export interface ApproveOptions extends WalletSessionOptions {
   /** CAIP-10 ids of the accounts to share, such as `eip155:1:0xabc...`. */
   readonly accounts: readonly string[];
+  /** The answer to {@link Proposal.signIn}, if the user agreed to it. */
+  readonly signIn?: SignInProof;
   /** How long the session may last. Defaults to seven days, which is also the maximum. */
   readonly lifetimeMs?: number;
 }
@@ -113,6 +116,11 @@ export class Proposal {
   readonly metadata: AppMetadata;
   /** CAIP-2 ids of the chains the app asks for. */
   readonly chains: readonly string[];
+  /**
+   * What the app wants the user to sign in the same step, or `null`. Show it, and pass it with one of
+   * the accounts to `createSignInMessage` to get the message.
+   */
+  readonly signIn: SignInRequest | null;
   readonly #link: Link;
   readonly #offer: Offer;
   readonly #params: PairingParams;
@@ -124,6 +132,7 @@ export class Proposal {
   constructor(link: Link, offer: Offer, params: PairingParams, connectTransport: ConnectTransport) {
     this.metadata = offer.metadata;
     this.chains = offer.chains;
+    this.signIn = offer.signIn ?? null;
     this.#link = link;
     this.#offer = offer;
     this.#params = params;
@@ -137,7 +146,7 @@ export class Proposal {
    * user goes back to the browser.
    */
   async approve(options: ApproveOptions): Promise<WalletSession> {
-    const { accounts, lifetimeMs = MAX_LIFETIME_SECONDS * 1000 } = options;
+    const { accounts, signIn, lifetimeMs = MAX_LIFETIME_SECONDS * 1000 } = options;
     if (
       accounts.length === 0 ||
       !accounts.every((account) => this.chains.includes(chainOf(account) ?? ""))
@@ -167,7 +176,13 @@ export class Proposal {
     };
     const publicKey = bytesToHex(own.publicKey);
     try {
-      await this.#answer({ type: "approve", publicKey, accounts: [...accounts], lifetime });
+      await this.#answer({
+        type: "approve",
+        publicKey,
+        accounts: [...accounts],
+        lifetime,
+        ...(signIn && { signIn }),
+      });
     } finally {
       this.#link.close();
     }

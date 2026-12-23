@@ -22,6 +22,7 @@
   "exports": {
     ".": "./dist/index.js",
     "./protocol": "./dist/protocol.js",
+    "./sign-in": "./dist/sign-in.js",
     "./package.json": "./package.json"
   },
   "types": "./dist/index.d.ts",
@@ -43,5 +44,9 @@
     "@noble/curves": "^2.5.1",
     "@noble/hashes": "^2.5.1",
     "@scure/base": "^2.5.1"
+  },
+  "devDependencies": {
+    "@solana/wallet-standard-util": "^1.2.0",
+    "viem": "^2.58.15"
   }
 }

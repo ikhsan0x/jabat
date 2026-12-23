@@ -88,12 +88,12 @@ garbage.
 Chains are [CAIP-2](https://chainagnostic.org/CAIPs/caip-2) ids and accounts are
 [CAIP-10](https://chainagnostic.org/CAIPs/caip-10) ids.
 
-| `type`     | From   | Other fields                                                                          |
-| ---------- | ------ | ------------------------------------------------------------------------------------- |
-| `proposal` | app    | `publicKey`, `metadata` (`name`, `url`, optional `description` and `icon`), `chains`  |
-| `cancel`   | app    |                                                                                       |
-| `approve`  | wallet | `publicKey`, `accounts` (at least one, all on proposed chains), `lifetime` in seconds |
-| `reject`   | wallet |                                                                                       |
+| `type`     | From   | Other fields                                                                                             |
+| ---------- | ------ | -------------------------------------------------------------------------------------------------------- |
+| `proposal` | app    | `publicKey`, `metadata` (`name`, `url`, optional `description` and `icon`), `chains`, optional `signIn`  |
+| `cancel`   | app    |                                                                                                          |
+| `approve`  | wallet | `publicKey`, `accounts` (at least one, all on proposed chains), `lifetime` in seconds, optional `signIn` |
+| `reject`   | wallet |                                                                                                          |
 
 - The app sends its `proposal` before it shows the URI. A wallet that finds no proposal in its inbox, or
   also finds a `cancel`, treats the URI as expired.
@@ -101,6 +101,21 @@ Chains are [CAIP-2](https://chainagnostic.org/CAIPs/caip-2) ids and accounts are
   opened again until then.
 - The app takes the first `approve` or `reject`, and then sends `cancel`. That dismisses any other wallet
   that has the proposal open.
+
+### Signing in
+
+With `signIn`, the app asks the wallet to sign in along with connecting. Wallets may ignore it.
+
+- In the `proposal`, it has the fields `domain`, `uri`, `nonce` and `issuedAt`, and optionally `expirationTime` and
+  `statement`. The `uri` is on the `domain`, the `nonce` has 8 to 128 letters and digits, the times are in UTC
+  like `2026-12-31T23:59:59.000Z`, and the `statement` is one line of ASCII.
+- In the `approve`, it has the `message` and its `signature`, by one of the `accounts`.
+- The message is the one of [ERC-4361](https://eips.ethereum.org/EIPS/eip-4361) for `eip155` chains, and of
+  [Sign In With Solana](https://github.com/phantom/sign-in-with-solana) for `solana` chains, where `Chain ID` is
+  `mainnet`, `testnet` or `devnet`. It has these fields only, in the order of that standard, with `Version: 1`.
+- The signature is that of `personal_sign`, in hex with `0x`, or an Ed25519 signature in base58.
+- A wallet that sees a `domain` other than the host of `metadata.url` must not sign.
+- The app ignores a message that is not the one it asked for. Its server decides whether the signature is valid.
 
 ## Messages of a session
 

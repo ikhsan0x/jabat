@@ -5,6 +5,7 @@ import { type ReactElement, StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRelay } from "../../core/test/memory-relay.ts";
 import { ConnectButton, type JabatConfig, JabatProvider, useJabat } from "../src/index.ts";
+import { FakeExtension } from "./fake-extension.ts";
 
 const [first, second] = [`0x${"1".repeat(40)}`, `0x${"2".repeat(40)}`];
 const [ethereum, optimism, sepolia] = ["eip155:1", "eip155:10", "eip155:11155111"];
@@ -82,56 +83,6 @@ async function connect(
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const openAccount = () => fireEvent.click(button(/^Connected account/));
-
-/** An Ethereum extension that has a network of its own, like a real one. */
-class FakeExtension {
-  chainId = 1;
-  accounts = [first, second];
-  readonly known = new Set([1, 10]);
-  readonly handlers = new Map<string, (value: unknown) => void>();
-  readonly calls: { method: string; params?: unknown }[] = [];
-  refuses = false;
-
-  readonly provider = {
-    on: (event: string, handler: (value: unknown) => void) => this.handlers.set(event, handler),
-    removeListener: (event: string) => this.handlers.delete(event),
-    request: async (call: { method: string; params?: unknown }) => {
-      this.calls.push(call);
-      const [param] = (call.params ?? []) as { chainId: string }[];
-      switch (call.method) {
-        case "eth_chainId":
-          return `0x${this.chainId.toString(16)}`;
-        case "eth_accounts":
-        case "eth_requestAccounts":
-          return this.accounts;
-        case "wallet_addEthereumChain":
-          this.known.add(Number(param?.chainId));
-          return null;
-        case "wallet_switchEthereumChain":
-          if (this.refuses) throw { code: 4001, message: "User rejected" };
-          if (!this.known.has(Number(param?.chainId))) throw { code: 4902, message: "Unknown" };
-          this.pick(Number(param?.chainId));
-          return null;
-        default:
-          return "signed";
-      }
-    },
-  };
-
-  /** What happens when the user picks a network in the extension. */
-  pick(chainId: number): void {
-    this.chainId = chainId;
-    this.handlers.get("chainChanged")?.(`0x${chainId.toString(16)}`);
-  }
-
-  install(): () => void {
-    const detail = { info: { uuid: "x", name: "Fox", rdns: "fox" }, provider: this.provider };
-    const announce = () =>
-      window.dispatchEvent(new CustomEvent("eip6963:announceProvider", { detail }));
-    window.addEventListener("eip6963:requestProvider", announce);
-    return () => window.removeEventListener("eip6963:requestProvider", announce);
-  }
-}
 
 describe("the account window", () => {
   it("shows the balance, and links to the explorer", async () => {
@@ -282,7 +233,7 @@ describe("networks", () => {
     let uninstall: () => void;
 
     beforeEach(() => {
-      extension = new FakeExtension();
+      extension = new FakeExtension([first, second]);
       uninstall = extension.install();
     });
     afterEach(() => uninstall());

@@ -1,8 +1,9 @@
 # Example app and demo wallet
 
 - `index.html` is an app that connects a wallet with `@jabat/react` and asks it to sign a message.
-- `wallet.html` is a stand-in for a wallet, built with `@jabat/core`. It holds no keys, and its signatures
-  are fake.
+- `server.ts` is the server of that app. It checks that visitors own the account that they sign in with.
+- `wallet.html` is a stand-in for a wallet, built with `@jabat/core`. Its key is a throwaway,
+  which signs messages but no transactions.
 - `passkey.html` is a wallet that opens with a fingerprint, built with `@jabat/passkey`. Its keys and
   signatures are real, but it connects only to Sepolia, a test network.
 
@@ -37,7 +38,8 @@ domain of its own.
 ## Host it yourself
 
 Change the relay in `src/relay.ts` and in `public/_headers`. Then build the site from the root of the
-repository, and serve `examples/react-app/dist` with any web server:
+repository, and serve `examples/react-app/dist` with any web server. Send the requests below `/api/` to
+`server.ts`, or remove `signIn` from the config in `src/app.tsx`:
 
 ```bash
 pnpm build && pnpm --filter @jabat/example-react-app build

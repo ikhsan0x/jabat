@@ -9,8 +9,8 @@ file in `pages.ts`. The build fails if a link leads nowhere.
 pnpm website
 ```
 
-This writes everything to `website/dist`. The site consists of static files, so any web server can host it, as
-long as it applies the headers in `_headers`.
+This writes everything to `website/dist`. All of it is static files, except for signing in to the demo. The
+script in `worker.ts` does that, and keeps nothing but cookies.
 
 ## Deployment
 
@@ -21,5 +21,11 @@ Workers. It needs two secrets in the settings of the repository, and only builds
 | ----------------------- | ------------------------------------------------------------------------------------- |
 | `CLOUDFLARE_ACCOUNT_ID` | The id of the account                                                                 |
 | `CLOUDFLARE_API_TOKEN`  | A token from the template "Edit Cloudflare Workers", limited to that account and zone |
+
+Before the first deployment, give the script a secret to sign its cookies with. Changing it signs everyone out:
+
+```bash
+openssl rand -hex 32 | pnpm dlx wrangler secret put SESSION_SECRET
+```
 
 To let the fingerprint wallet use Google Drive, set the variable `GOOGLE_CLIENT_ID` there as well.

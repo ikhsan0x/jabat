@@ -30,6 +30,12 @@ import {
   type WalletRequest,
 } from "./session.ts";
 import { SessionLink } from "./session-link.ts";
+import {
+  createSignInMessage,
+  isSignInRequest,
+  type SignInProof,
+  type SignInRequest,
+} from "./sign-in.ts";
 import { type ConnectTransport, WebSocketTransport } from "./transport.ts";
 import { assertRelayUrl, formatPairingUri } from "./uri.ts";
 
@@ -40,6 +46,11 @@ export interface CreatePairingOptions {
   readonly metadata: AppMetadata;
   /** CAIP-2 ids of the chains the app asks for, such as `eip155:1`. */
   readonly chains: readonly string[];
+  /**
+   * Lets the user sign in together with connecting, if the wallet can. Look at
+   * {@link AppSession.signIn} afterwards.
+   */
+  readonly signIn?: SignInRequest;
   /** How long the wallet has to approve. Defaults to five minutes. */
   readonly timeoutMs?: number;
   readonly connectTransport?: ConnectTransport;
@@ -56,12 +67,15 @@ export interface Pairing {
 
 /** Starts a pairing on the app side. */
 export async function createPairing(options: CreatePairingOptions): Promise<Pairing> {
-  const { relayUrl, metadata, timeoutMs = DEFAULT_APPROVAL_TIMEOUT_MS } = options;
+  const { relayUrl, metadata, signIn, timeoutMs = DEFAULT_APPROVAL_TIMEOUT_MS } = options;
   const { connectTransport = WebSocketTransport.connect } = options;
   const chains = [...options.chains];
   assertRelayUrl(relayUrl);
   if (chains.length === 0 || !chains.every(isChainId)) {
     throw new JabatError("invalid_argument", "chains must be a non-empty list of CAIP-2 ids");
+  }
+  if (signIn && !isSignInRequest(signIn)) {
+    throw new JabatError("invalid_argument", "signIn has a field that is not allowed");
   }
 
   const own = generateKeyPair();
@@ -112,7 +126,8 @@ export async function createPairing(options: CreatePairingOptions): Promise<Pair
       settle(() => {
         const expiresAt = Date.now() + Math.min(lifetime, MAX_LIFETIME_SECONDS) * 1000;
         const record = { relayUrl, secret: sessionSecret, accounts, expiresAt };
-        const session = new AppSession(record, connectTransport);
+        const proof = signIn && answer.signIn ? matchProof(signIn, accounts, answer.signIn) : null;
+        const session = new AppSession(record, connectTransport, proof);
         session.announce();
         resolveApproval(session);
       });
@@ -131,7 +146,13 @@ export async function createPairing(options: CreatePairingOptions): Promise<Pair
     // this page is suspended, as happens when both are on the same phone.
     const publicKey = bytesToHex(own.publicKey);
     await link.send(
-      { type: "proposal", publicKey, metadata, chains } satisfies PairingMessage,
+      {
+        type: "proposal",
+        publicKey,
+        metadata,
+        chains,
+        ...(signIn && { signIn }),
+      } satisfies PairingMessage,
       ttl,
     );
   } catch (error) {
@@ -145,6 +166,28 @@ export async function createPairing(options: CreatePairingOptions): Promise<Pair
     approval,
     cancel: () => fail("cancelled", "The pairing was cancelled"),
   };
+}
+
+/** A proof, with the account that it is about. */
+export interface AccountProof extends SignInProof {
+  /** CAIP-10 id, exactly as in the accounts of the session. */
+  readonly account: string;
+}
+
+/** Finds the account that the wallet signed in with, if it signed what it was asked to. */
+function matchProof(
+  request: SignInRequest,
+  accounts: readonly string[],
+  { message, signature }: SignInProof,
+): AccountProof | null {
+  const account = accounts.find((candidate) => {
+    try {
+      return createSignInMessage({ ...request, account: candidate }) === message;
+    } catch {
+      return false;
+    }
+  });
+  return account ? { account, message, signature } : null;
 }
 
 export interface ResumeAppSessionOptions {
@@ -172,12 +215,22 @@ export class AppSession implements Session {
   readonly accounts: readonly string[];
   /** When the session ends by itself, in milliseconds since 1970. */
   readonly expiresAt: number;
+  /**
+   * What the user signed while connecting, or `null` if the wallet did not ask them. Only your
+   * server can tell whether it is valid.
+   */
+  readonly signIn: AccountProof | null;
   readonly #record: SessionRecord;
   readonly #link: SessionLink;
   readonly #pending = new Map<string, PendingRequest>();
 
   /** @internal */
-  constructor(record: SessionRecord, connectTransport: ConnectTransport) {
+  constructor(
+    record: SessionRecord,
+    connectTransport: ConnectTransport,
+    signIn: AccountProof | null = null,
+  ) {
+    this.signIn = signIn;
     this.accounts = record.accounts;
     this.expiresAt = record.expiresAt;
     this.#record = record;

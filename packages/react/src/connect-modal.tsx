@@ -4,24 +4,28 @@ import { Dialog } from "./dialog.tsx";
 import { CopyButton, FingerprintTile, Pane, QrTile, Row, Tile } from "./parts.tsx";
 import { useJabat, useJabatStore } from "./provider.tsx";
 import { QrCode } from "./qr-code.tsx";
+import { SignInDialog } from "./sign-in-pane.tsx";
 import { installAdvice, openInApp, type SuggestedWallet } from "./wallets/suggested-wallet.ts";
 import { useSuggestedWallets } from "./wallets/use-suggested-wallets.ts";
 
 export interface ConnectModalProps {
   readonly open: boolean;
-  /** Called when the user closes the modal, and when a wallet was connected. */
+  /** Called when the user closes the modal, and when they are connected and signed in. */
   readonly onClose: () => void;
 }
 
+/** Connects a wallet, and has the user sign in with it if the app wants that. */
 export function ConnectModal({ open, onClose }: ConnectModalProps): ReactElement | null {
-  const { status } = useJabat();
+  const { status, signInStatus } = useJabat();
   const isConnected = status === "connected";
+  const isDone = isConnected && (signInStatus === "signed-in" || signInStatus === "unavailable");
 
   useEffect(() => {
-    if (open && isConnected) onClose();
-  }, [open, isConnected, onClose]);
+    if (open && isDone) onClose();
+  }, [open, isDone, onClose]);
 
-  return open && !isConnected ? <ConnectDialog onClose={onClose} /> : null;
+  if (!open || isDone) return null;
+  return isConnected ? <SignInDialog onClose={onClose} /> : <ConnectDialog onClose={onClose} />;
 }
 
 /** What the detail pane is about. */

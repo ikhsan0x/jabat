@@ -9,6 +9,7 @@ export {
   type UseJabatResult,
   useJabat,
 } from "./provider.tsx";
+export type { SignInConfig, SignInStatus } from "./sign-in.ts";
 export type { SessionStorage } from "./storage.ts";
 export type { ConnectionState, JabatConfig, JabatState, WalletWindow } from "./store.ts";
 export { type Balance, useBalance } from "./use-balance.ts";

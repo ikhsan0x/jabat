@@ -6,6 +6,7 @@ import { Glyph } from "./glyphs.tsx";
 import { NetworkTile } from "./networks/network-tile.tsx";
 import { shorten } from "./parts.tsx";
 import { useJabat, useJabatStore } from "./provider.tsx";
+import { mustSignIn } from "./store.ts";
 import { useBalance } from "./use-balance.ts";
 import { useName } from "./use-name.ts";
 
@@ -24,22 +25,31 @@ export function ConnectButton({
   showNetwork = true,
   showBalance = true,
 }: ConnectButtonProps): ReactElement {
-  const { status } = useJabat();
-  // Two components, so that connecting never carries an open modal over to the other state.
-  return status === "connected" ? (
+  const { config } = useJabatStore();
+  const state = useJabat();
+  const { signInStatus } = state;
+  const [isOpen, setIsOpen] = useState(false);
+  const open = useCallback(() => setIsOpen(true), []);
+  const close = useCallback(() => setIsOpen(false), []);
+  const isBlocked = state.walletWindow === "blocked" && signInStatus === "signing-in";
+  const isSignedIn = signInStatus === "signed-in" || signInStatus === "unavailable";
+  // The modal goes on with the sign-in, if there is one. Otherwise, it is over once connected.
+  const isIn =
+    state.status === "connected" && (isSignedIn || !isOpen) && !mustSignIn(state, config);
+
+  useEffect(() => {
+    // An open modal must not come back with the next disconnect.
+    if (isIn) setIsOpen(false);
+    // The wallet needs a click to open, so ask for one.
+    else if (isBlocked) setIsOpen(true);
+  }, [isIn, isBlocked]);
+
+  return isIn ? (
     <AccountButtons showNetwork={showNetwork} showBalance={showBalance} />
   ) : (
-    <PairButton label={label} />
-  );
-}
-
-function PairButton({ label }: { readonly label: string }): ReactElement {
-  const [isOpen, setIsOpen] = useState(false);
-  const close = useCallback(() => setIsOpen(false), []);
-  return (
     <>
-      <button type="button" className="jabat-button" onClick={() => setIsOpen(true)}>
-        {label}
+      <button type="button" className="jabat-button" onClick={open}>
+        {state.status === "connected" ? "Sign in" : label}
       </button>
       <ConnectModal open={isOpen} onClose={close} />
     </>

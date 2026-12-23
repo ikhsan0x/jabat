@@ -19,6 +19,7 @@
     "paths": {
       "@jabat/core": ["./packages/core/src/index.ts"],
       "@jabat/core/protocol": ["./packages/core/src/protocol.ts"],
+      "@jabat/core/sign-in": ["./packages/core/src/sign-in.ts"],
       "@jabat/react": ["./packages/react/src/index.ts"],
       "@jabat/passkey": ["./packages/passkey/src/index.ts"],
       "@jabat/vanilla": ["./packages/vanilla/src/index.tsx"],

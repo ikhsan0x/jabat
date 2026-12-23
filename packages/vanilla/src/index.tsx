@@ -6,14 +6,20 @@ import { createRoot, type Root } from "react-dom/client";
 import { AccountDialog, type AccountView } from "../../react/src/account-dialog.tsx";
 import { ConnectButton, type ConnectButtonProps } from "../../react/src/connect-button.tsx";
 import { ConnectModal } from "../../react/src/connect-modal.tsx";
-import { StoreProvider, useJabat } from "../../react/src/provider.tsx";
-import { type JabatConfig, type JabatState, JabatStore } from "../../react/src/store.ts";
+import { StoreProvider, useJabat, useJabatStore } from "../../react/src/provider.tsx";
+import {
+  type JabatConfig,
+  type JabatState,
+  JabatStore,
+  mustSignIn,
+} from "../../react/src/store.ts";
 import { useBalance } from "../../react/src/use-balance.ts";
 import { applyStyles } from "./apply-styles.ts";
 
 export type { Activity } from "../../react/src/activity.ts";
 export type { Network, NetworkConfig } from "../../react/src/networks/network.ts";
 export type { PasskeyWallet, PasskeyWalletPage } from "../../react/src/passkey-wallet.ts";
+export type { SignInConfig, SignInStatus } from "../../react/src/sign-in.ts";
 export type { SessionStorage } from "../../react/src/storage.ts";
 export type { ConnectionState, WalletWindow } from "../../react/src/store.ts";
 export type { AccountView, ConnectButtonProps, JabatConfig, JabatState };
@@ -22,7 +28,14 @@ export type { AccountView, ConnectButtonProps, JabatConfig, JabatState };
 export interface Jabat
   extends Pick<
     JabatStore,
-    "connect" | "cancel" | "disconnect" | "switchChain" | "selectAccount" | "openPasskeyWallet"
+    | "connect"
+    | "cancel"
+    | "disconnect"
+    | "switchChain"
+    | "selectAccount"
+    | "openPasskeyWallet"
+    | "signIn"
+    | "signOut"
   > {
   /** Returns the connection as it is now. The object is another one whenever something changed. */
   getState(): JabatState;
@@ -66,14 +79,11 @@ export function createJabat(config: JabatConfig): Jabat {
     close();
     const element = document.body.appendChild(document.createElement("div"));
     dialog = { root: createRoot(element), element };
-    const isConnected = store.getSnapshot().status === "connected";
+    const state = store.getSnapshot();
+    const isIn = state.status === "connected" && !mustSignIn(state, config);
     show(
       dialog.root,
-      isConnected ? (
-        <AccountWindow page={page} onClose={close} />
-      ) : (
-        <ConnectModal open onClose={close} />
-      ),
+      isIn ? <AccountWindow page={page} onClose={close} /> : <ConnectModal open onClose={close} />,
     );
   };
 
@@ -86,6 +96,7 @@ export function createJabat(config: JabatConfig): Jabat {
   });
 
   const { connect, cancel, disconnect, switchChain, selectAccount, openPasskeyWallet } = store;
+  const { signIn, signOut } = store;
   return {
     connect,
     cancel,
@@ -93,6 +104,8 @@ export function createJabat(config: JabatConfig): Jabat {
     switchChain,
     selectAccount,
     openPasskeyWallet,
+    signIn,
+    signOut,
     getState: store.getSnapshot,
     subscribe: (listener) => {
       const notify = (): void => listener(store.getSnapshot());
@@ -125,13 +138,14 @@ interface AccountWindowProps {
 }
 
 function AccountWindow({ page, onClose }: AccountWindowProps): ReactElement | null {
-  const { status } = useJabat();
+  const state = useJabat();
+  const { config } = useJabatStore();
   const balance = useBalance();
-  const isConnected = status === "connected";
+  const isIn = state.status === "connected" && !mustSignIn(state, config);
 
   useEffect(() => {
-    if (!isConnected) onClose();
-  }, [isConnected, onClose]);
+    if (!isIn) onClose();
+  }, [isIn, onClose]);
 
-  return isConnected ? <AccountDialog start={page} balance={balance} onClose={onClose} /> : null;
+  return isIn ? <AccountDialog start={page} balance={balance} onClose={onClose} /> : null;
 }

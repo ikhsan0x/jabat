@@ -1,4 +1,5 @@
 export {
+  type AccountProof,
   type AppSession,
   type CreatePairingOptions,
   createPairing,
@@ -29,6 +30,13 @@ export {
 } from "./injected.ts";
 export type { AppMetadata } from "./messages.ts";
 export type { RequestOptions, Session, WalletRequest } from "./session.ts";
+export {
+  createSignInMessage,
+  requestSignIn,
+  type SignInFields,
+  type SignInProof,
+  type SignInRequest,
+} from "./sign-in.ts";
 export {
   type ConnectSolanaOptions,
   connectSolana,

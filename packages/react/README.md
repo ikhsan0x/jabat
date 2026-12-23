@@ -92,20 +92,84 @@ network.
 
 If you have a content security policy, allow the endpoints in `connect-src`.
 
+## Signing in
+
+A connected address is only a claim: anyone can send your server any address. If your app keeps something for
+its users, let them prove that the account is theirs by signing a message
+([ERC-4361](https://eips.ethereum.org/EIPS/eip-4361), and its counterpart for Solana). It costs nothing, and your
+own server checks it. Nobody else is involved.
+
+Tell Jabat how to talk to your server:
+
+```tsx
+const post = (path: string, body: object) =>
+  fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+const config = {
+  relayUrl: "wss://relay.example.com",
+  metadata: { name: "My app", url: "https://app.example.com" },
+  chains: ["eip155:1"],
+  signIn: {
+    getNonce: () => fetch("/api/nonce").then((response) => response.text()),
+    verify: async (proof) => (await post("/api/sign-in", proof)).ok,
+    getSession: async () => (await (await fetch("/api/session")).json()).address,
+    signOut: () => post("/api/sign-out", {}),
+  },
+};
+```
+
+Then your server decides who gets in:
+
+```ts
+import { createNonce, verifySignIn } from "@jabat/core/sign-in";
+
+// GET /api/nonce: remember it for this visitor, for at least ten minutes.
+session.nonce = createNonce();
+
+// POST /api/sign-in: use the nonce up, and find out who signed.
+const { nonce } = session;
+delete session.nonce;
+const { address } = await verifySignIn({ ...proof, nonce, domain: "app.example.com" });
+session.address = address;
+```
+
+- `verifySignIn` rejects unless the account signed this very message, for your `domain`, with this `nonce`, in the
+  last ten minutes. Write the domain into your code or your settings. Do not take it from the request.
+- `getSession` returns the address that is signed in, or `null`. Jabat asks after a reload, and when the user
+  comes back to the tab.
+- Users can sign in with a contract account, such as a Safe, if you pass `rpcUrls: { "eip155:1": "https://…" }` to
+  `verifySignIn`. It has to be deployed already.
+- Guard your server, and not only your page. `signInStatus` is for what you show.
+
+Wallets that support it sign while they connect, so the user approves once. The fingerprint wallets do. With all
+others, the modal goes on with a button to sign in, and closing it disconnects. Set `isRequired: false` if your
+app is of use without it. Then the user can also sign in later, from the account window. Add a `statement` to say
+in the message what they agree to.
+
+Switching to another account signs out, because your server knows only the first one. Switching the network does
+not. The [server of the demo](https://github.com/ikhsan0x/jabat/blob/main/examples/react-app/server.ts) is a
+complete example without a database.
+
 ## The hook
 
-| `useJabat()` returns              |                                                                                                      |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `status`                          | `disconnected`, `connecting` or `connected`                                                          |
-| `session`                         | What to send requests to                                                                             |
-| `chainId`, `address`              | The network and the account in use. Send your requests for these                                     |
-| `accounts`                        | Every account that the wallet shared, on every network                                               |
-| `activity`                        | The transactions of this session, the latest first                                                   |
-| `wallet`, `passkeyWallet`         | The wallet, if it is an extension or a [fingerprint wallet](#a-wallet-that-opens-with-a-fingerprint) |
-| `wallets`, `uri`, `error`         | For an interface of your own, see [below](#styling)                                                  |
-| `connect`, `cancel`, `disconnect` | Start and end a connection                                                                           |
-| `switchChain(chainId)`            | Changes the network. Rejects if the user declines                                                    |
-| `selectAccount(address)`          | Changes the account                                                                                  |
+| `useJabat()` returns              |                                                                                                                           |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `status`                          | `disconnected`, `connecting` or `connected`                                                                               |
+| `session`                         | What to send requests to                                                                                                  |
+| `chainId`, `address`              | The network and the account in use. Send your requests for these                                                          |
+| `accounts`                        | Every account that the wallet shared, on every network                                                                    |
+| `activity`                        | The transactions of this session, the latest first                                                                        |
+| `wallet`, `passkeyWallet`         | The wallet, if it is an extension or a [fingerprint wallet](#a-wallet-that-opens-with-a-fingerprint)                      |
+| `wallets`, `uri`, `error`         | For an interface of your own, see [below](#styling)                                                                       |
+| `connect`, `cancel`, `disconnect` | Start and end a connection                                                                                                |
+| `switchChain(chainId)`            | Changes the network. Rejects if the user declines                                                                         |
+| `selectAccount(address)`          | Changes the account                                                                                                       |
+| `signInStatus`                    | `signed-in`, `signed-out`, `signing-in` while the wallet is asked, `checking` while your server is, or `unavailable`      |
+| `signIn()`, `signOut()`           | Ask the wallet to [sign in](#signing-in), and leave your server without disconnecting. `signInError` says what went wrong |
 
 ```tsx
 import { useBalance, useJabat } from "@jabat/react";

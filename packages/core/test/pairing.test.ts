@@ -4,6 +4,7 @@ import { derivePairingKeys, generateKeyPair } from "../src/crypto.ts";
 import {
   type AppSession,
   createPairing,
+  createSignInMessage,
   JabatError,
   openPairing,
   parsePairingUri,
@@ -175,6 +176,66 @@ describe("pairing", () => {
     relay.isDown = true;
     await expect(startPairing()).rejects.toMatchObject({ code: "relay_error" });
     expect(relay.connections).toBe(0);
+  });
+});
+
+describe("signing in while connecting", () => {
+  const signIn = {
+    domain: "app.example",
+    uri: "https://app.example/",
+    nonce: "abcdef123456",
+    issuedAt: new Date().toISOString(),
+  };
+  const pair = (options: object = { signIn }) =>
+    createPairing({
+      relayUrl: "wss://relay.example",
+      metadata,
+      chains,
+      connectTransport: relay.connect,
+      ...options,
+    });
+  const options = { accounts: [account], onRequest: () => null };
+
+  it("takes one approval for both", async () => {
+    const pairing = await pair();
+    const proposal = await scan(pairing.uri);
+    expect(proposal.signIn).toEqual(signIn);
+    const message = createSignInMessage({ ...signIn, account });
+    await proposal.approve({ ...options, signIn: { message, signature: "0x12" } });
+    expect((await pairing.approval).signIn).toEqual({ account, message, signature: "0x12" });
+  });
+
+  it("is up to the wallet, and only offered if the app wants it", async () => {
+    const pairing = await pair();
+    await (await scan(pairing.uri)).approve(options);
+    expect((await pairing.approval).signIn).toBeNull();
+
+    const without = await pair({});
+    const proposal = await scan(without.uri);
+    expect(proposal.signIn).toBeNull();
+    await proposal.approve({ ...options, signIn: { message: "Hi", signature: "0x12" } });
+    expect((await without.approval).signIn).toBeNull();
+  });
+
+  it("ignores a message that the app did not ask for", async () => {
+    for (const message of [
+      createSignInMessage({ ...signIn, nonce: "fedcba654321", account }),
+      createSignInMessage({ ...signIn, account: account.replace("0x11", "0x22") }),
+      "Hello",
+    ]) {
+      const pairing = await pair();
+      await (await scan(pairing.uri)).approve({
+        ...options,
+        signIn: { message, signature: "0x12" },
+      });
+      expect((await pairing.approval).signIn).toBeNull();
+    }
+  });
+
+  it("refuses a request that could not become a message", async () => {
+    await expect(pair({ signIn: { ...signIn, nonce: "x" } })).rejects.toMatchObject({
+      code: "invalid_argument",
+    });
   });
 });
 

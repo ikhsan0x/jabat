@@ -1,7 +1,8 @@
 /** The parts of a wallet that deal with apps. Both demo wallets show them. */
 import type { Proposal, WalletRequest } from "@jabat/core";
+import { parseSignInMessage } from "@jabat/core/sign-in";
 import { type ReactElement, type ReactNode, useCallback, useRef, useState } from "react";
-import type { PendingRequest } from "./connection.ts";
+import { isHonest, type PendingRequest } from "./connection.ts";
 import { Scanner } from "./scanner.tsx";
 
 /** Shows the text of a message to sign, instead of its bytes. */
@@ -75,6 +76,15 @@ export function ProposalView(props: ProposalViewProps): ReactElement {
         opened this app yourself.
       </p>
       {children ?? <p>Chains: {proposal.chains.join(", ")}</p>}
+      {proposal.signIn &&
+        (isHonest(proposal) ? (
+          <p>You also sign in to {proposal.signIn.domain}, which moves no money.</p>
+        ) : (
+          <p>
+            It also wants you to sign in to {proposal.signIn.domain}, which is another website. This
+            wallet does not do that.
+          </p>
+        ))}
       <div className="choices">
         <button type="button" className="jabat-button" disabled={isBusy} onClick={onApprove}>
           Connect
@@ -88,17 +98,28 @@ export function ProposalView(props: ProposalViewProps): ReactElement {
 }
 
 interface RequestViewProps {
+  /** Where the app says it is. */
+  readonly appUrl: string;
   readonly request: PendingRequest;
   readonly isBusy?: boolean;
   readonly onAnswer: (isApproved: boolean) => void;
 }
 
-export function RequestView({ request, isBusy = false, onAnswer }: RequestViewProps): ReactElement {
+export function RequestView(props: RequestViewProps): ReactElement {
+  const { appUrl, request, isBusy = false, onAnswer } = props;
+  const text = describeParams(request);
+  const signIn = request.method === "personal_sign" ? parseSignInMessage(text) : null;
   return (
     <section>
-      <h2>{request.method}</h2>
+      <h2>{signIn ? `Sign in to ${signIn.domain}?` : request.method}</h2>
       <p>On {request.chainId}</p>
-      <pre>{describeParams(request)}</pre>
+      {signIn && signIn.domain !== hostOf(appUrl) && (
+        <p role="alert">
+          You are connected to {appUrl}, which is another website. It could use your signature to
+          get into your account at {signIn.domain}. Decline this.
+        </p>
+      )}
+      <pre>{text}</pre>
       <div className="choices">
         <button
           type="button"
@@ -118,4 +139,8 @@ export function RequestView({ request, isBusy = false, onAnswer }: RequestViewPr
       </div>
     </section>
   );
+}
+
+function hostOf(url: string): string | null {
+  return URL.canParse(url) ? new URL(url).host : null;
 }

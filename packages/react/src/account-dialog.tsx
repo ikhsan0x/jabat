@@ -1,20 +1,22 @@
 import { type RpcError, RpcErrorCode } from "@jabat/core";
-import { type ReactElement, type ReactNode, useState } from "react";
+import { type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
 import type { Activity } from "./activity.ts";
 import { Avatar } from "./avatar.tsx";
 import { Dialog } from "./dialog.tsx";
 import { Glyph, type GlyphName } from "./glyphs.tsx";
 import { explorerLink, type Network } from "./networks/network.ts";
 import { NetworkTile } from "./networks/network-tile.tsx";
-import { FingerprintTile, Pane, QrTile, Row, shorten, Tile, useCopy } from "./parts.tsx";
+import { Row, shorten, Tile, useCopy } from "./parts.tsx";
 import type { PasskeyWalletPage } from "./passkey-wallet.ts";
 import { useJabat, useJabatStore } from "./provider.tsx";
 import { QrCode } from "./qr-code.tsx";
 import { parseAccount } from "./selection.ts";
+import { SignInPane } from "./sign-in-pane.tsx";
 import type { Balance } from "./use-balance.ts";
 import { useName } from "./use-name.ts";
+import { useWalletInUse, WaitingPane } from "./wallet-in-use.tsx";
 
-export type AccountView = "account" | "networks" | "accounts" | "receive" | "activity";
+export type AccountView = "account" | "networks" | "accounts" | "receive" | "activity" | "sign-in";
 
 const TITLES: Readonly<Record<AccountView, string>> = {
   account: "Your account",
@@ -22,6 +24,7 @@ const TITLES: Readonly<Record<AccountView, string>> = {
   accounts: "Choose an account",
   receive: "Receive",
   activity: "Activity",
+  "sign-in": "Sign in",
 };
 
 /** How many transactions fit on the first page. */
@@ -36,12 +39,19 @@ interface AccountDialogProps {
 
 /** Everything about the connection that the user can see and change. */
 export function AccountDialog({ start, balance, onClose }: AccountDialogProps): ReactElement {
-  const { passkeyWallet, walletWindow } = useJabat();
+  const { passkeyWallet, walletWindow, signInStatus } = useJabat();
   const [view, setView] = useState(start);
   const back = (): void => setView("account");
   /** Goes back to where the choice was made from. */
   const finish = start === "account" ? back : onClose;
+  const finishRef = useRef(finish);
+  finishRef.current = finish;
   const isWaiting = passkeyWallet !== null && walletWindow !== "closed" && view === "account";
+  const isSignedIn = signInStatus === "signed-in" || signInStatus === "unavailable";
+
+  useEffect(() => {
+    if (view === "sign-in" && isSignedIn) finishRef.current();
+  }, [view, isSignedIn]);
 
   return (
     <Dialog
@@ -60,6 +70,8 @@ export function AccountDialog({ start, balance, onClose }: AccountDialogProps): 
         <AccountList onDone={finish} />
       ) : view === "receive" ? (
         <ReceivePane />
+      ) : view === "sign-in" ? (
+        <SignInPane dismissLabel="Not now" onDismiss={finish} />
       ) : (
         <div className="jabat-page">
           <ActivityList limit={Number.POSITIVE_INFINITY} />
@@ -75,7 +87,9 @@ interface OverviewProps {
 }
 
 function Overview({ balance, onOpen }: OverviewProps): ReactElement | null {
-  const { accounts, chainId, address, wallet, passkeyWallet, activity, disconnect } = useJabat();
+  const { accounts, chainId, address, passkeyWallet, activity, signInStatus, disconnect } =
+    useJabat();
+  const wallet = useWalletInUse();
   const { config, networkOf } = useJabatStore();
   const name = useName();
   if (!chainId || !address) return null;
@@ -107,6 +121,15 @@ function Overview({ balance, onOpen }: OverviewProps): ReactElement | null {
             </a>
           )}
         </div>
+        {(signInStatus === "signed-out" || signInStatus === "signing-in") && (
+          <Row
+            tile={<Tile {...config.metadata} />}
+            name="Sign in"
+            note="Show that this account is yours"
+            hasMore
+            onClick={() => onOpen("sign-in")}
+          />
+        )}
         {(config.chains.length > 1 || addresses.length > 1) && (
           <section className="jabat-rows" aria-label="In use">
             {config.chains.length > 1 && (
@@ -145,10 +168,10 @@ function Overview({ balance, onOpen }: OverviewProps): ReactElement | null {
         {passkeyWallet && <ManageGroup />}
       </div>
       <div className="jabat-footer">
-        {wallet ? <Tile {...wallet} /> : passkeyWallet ? <FingerprintTile /> : <QrTile />}
+        {wallet.tile}
         <span className="jabat-name">
-          {(wallet ?? passkeyWallet)?.name ?? "Phone wallet"}
-          <small>Connected</small>
+          {wallet.name}
+          <small>{signInStatus === "signed-in" ? "Signed in" : "Connected"}</small>
         </span>
         <button type="button" className="jabat-button jabat-secondary" onClick={disconnect}>
           Disconnect
@@ -399,29 +422,6 @@ function ActivityList({ limit }: { readonly limit: number }): ReactElement {
         );
       })}
     </ul>
-  );
-}
-
-/** Shown while the passkey wallet has a question that the user may not have seen. */
-function WaitingPane({ onOpen }: { readonly onOpen: () => void }): ReactElement {
-  const { passkeyWallet, openPasskeyWallet } = useJabat();
-  return (
-    <Pane
-      title="Your wallet is waiting"
-      text={`Open ${passkeyWallet?.name} to see what this app asks for.`}
-      picture={<FingerprintTile />}
-    >
-      <button
-        type="button"
-        className="jabat-button"
-        onClick={() => {
-          openPasskeyWallet();
-          onOpen();
-        }}
-      >
-        Open wallet
-      </button>
-    </Pane>
   );
 }
 

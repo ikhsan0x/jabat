@@ -1,5 +1,5 @@
 /*
-  Content-Security-Policy: default-src 'self'; connect-src wss://jabat-relay.kevincode.space https://www.googleapis.com https://ethereum-rpc.publicnode.com https://optimism-rpc.publicnode.com https://ethereum-sepolia-rpc.publicnode.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; connect-src 'self' wss://jabat-relay.kevincode.space https://www.googleapis.com https://ethereum-rpc.publicnode.com https://optimism-rpc.publicnode.com https://ethereum-sepolia-rpc.publicnode.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   Permissions-Policy: camera=(self), microphone=(), geolocation=()
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff

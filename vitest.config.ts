@@ -13,7 +13,7 @@ const asPreact = (react: string, preact: string) => ({
   replacement: fromVanilla.resolve(preact).replace("/cjs/", "/esm/").replace(/\.js$/, ".mjs"),
 });
 
-const interfaceTests = "packages/react/test/{account,react}.test.tsx";
+const interfaceTests = "packages/react/test/{account,react,sign-in}.test.tsx";
 
 export default defineConfig({
   resolve: {
@@ -21,6 +21,7 @@ export default defineConfig({
     alias: [
       { find: /^@jabat\/core$/, replacement: source("core/src/index.ts") },
       { find: /^@jabat\/core\/protocol$/, replacement: source("core/src/protocol.ts") },
+      { find: /^@jabat\/core\/sign-in$/, replacement: source("core/src/sign-in.ts") },
       { find: /^@jabat\/relay$/, replacement: source("relay/src/index.ts") },
     ],
   },
@@ -30,7 +31,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: "packages",
-          include: ["packages/*/test/**/*.test.{ts,tsx}"],
+          include: ["{packages,examples}/*/test/**/*.test.{ts,tsx}"],
           exclude: ["packages/vanilla/**"],
         },
       },

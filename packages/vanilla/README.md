@@ -56,11 +56,12 @@ as [in React](https://github.com/ikhsan0x/jabat/tree/main/packages/react#the-con
 | Function                                         |                                                                                                                                                                                    |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `mountButton(element, options?)`                 | Puts the button into an element. Returns a function that removes it. The options are `label`, `showNetwork` and `showBalance`                                                      |
-| `open(page?)`, `close()`                         | Opens the window to connect. With a wallet connected, opens the account, or its page `networks`, `accounts`, `receive` or `activity`                                               |
+| `open(page?)`, `close()`                         | Opens the window to connect. With a wallet connected, opens the account, or its page `networks`, `accounts`, `receive`, `activity` or `sign-in`                                    |
 | `getState()`                                     | The connection as it is now, such as `status`, `session`, `chainId` and `address`. The same as [`useJabat()`](https://github.com/ikhsan0x/jabat/tree/main/packages/react#the-hook) |
 | `subscribe(listener)`                            | Calls the listener with the state, now and after every change. Returns a function that stops it                                                                                    |
 | `connect(wallet?)`, `cancel()`, `disconnect()`   | Start and end a connection, for an interface of your own                                                                                                                           |
 | `switchChain(chainId)`, `selectAccount(address)` | Change the network and the account                                                                                                                                                 |
+| `signIn()`, `signOut()`                          | Prove to [your server](https://github.com/ikhsan0x/jabat/tree/main/packages/react#signing-in) that the account is theirs, and leave it again                                       |
 | `destroy()`                                      | Removes everything from the page. The session goes on                                                                                                                              |
 
 Send requests through the session:

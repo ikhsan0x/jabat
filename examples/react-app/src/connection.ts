@@ -1,10 +1,12 @@
 /** What both demo wallets do in the same way: hold one connection to an app. */
 import {
+  createSignInMessage,
   openPairing,
   type Proposal,
   RpcError,
   RpcErrorCode,
   resumeWalletSession,
+  type SignInProof,
   type WalletRequest,
   type WalletSession,
   type WalletSessionOptions,
@@ -22,10 +24,15 @@ export interface Connection {
   readonly request: PendingRequest | null;
   readonly notice: string | null;
   open(uri: string): Promise<void>;
-  /** Shares the accounts. Returns whether that worked. */
-  approve(accounts: readonly string[]): Promise<boolean>;
+  /**
+   * Shares the accounts, and signs in with the first one if the app asks for that. Returns whether
+   * it worked.
+   */
+  approve(accounts: readonly string[], signMessage: SignMessage): Promise<boolean>;
   reject(): Promise<void>;
 }
+
+export type SignMessage = (message: string) => Promise<string>;
 
 export interface ConnectionOptions {
   /** A real wallet keeps this where it keeps its other secrets. */
@@ -154,10 +161,21 @@ export function useConnection(options: ConnectionOptions): Connection {
     }
   }, [storageKey, adopt, reset]);
 
-  const approve = async (accounts: readonly string[]): Promise<boolean> => {
+  const approve: Connection["approve"] = async (accounts, signMessage) => {
     if (!proposal) return false;
+    const [account = ""] = accounts;
+    let signIn: SignInProof | null = null;
+    if (proposal.signIn && isHonest(proposal)) {
+      const message = createSignInMessage({ ...proposal.signIn, account });
+      try {
+        signIn = { message, signature: await signMessage(message) };
+      } catch (error) {
+        setNotice(describe(error));
+        return false;
+      }
+    }
     try {
-      adopt(await proposal.approve({ accounts, ...sessionOptions }));
+      adopt(await proposal.approve({ accounts, ...(signIn && { signIn }), ...sessionOptions }));
       setProposal(null);
       setNotice("Go back to the app to continue.");
       return true;
@@ -197,6 +215,11 @@ export function useConnection(options: ConnectionOptions): Connection {
   }, [open, resume, isOnlyWhileVisible]);
 
   return { proposal, session, request, notice, open, approve, reject };
+}
+
+/** Whether the app wants the user to sign in to the website that it says it is, and nowhere else. */
+export function isHonest({ signIn, metadata }: Proposal): boolean {
+  return URL.canParse(metadata.url) && signIn?.domain === new URL(metadata.url).host;
 }
 
 function describe(error: unknown): string {
