@@ -132,8 +132,10 @@ describe("the account window", () => {
     const dialog = within(screen.getByRole("dialog"));
     expect(await dialog.findByText("$3,109.82")).toBeDefined();
     expect(dialog.getByText("alice.eth")).toBeDefined();
-    expect(dialog.getByText("0x1111…1111")).toBeDefined();
-    fireEvent.click(button("Change account, now 1 of 2"));
+    // Voice control needs what is on the button to be in its name.
+    const address = dialog.getByText("0x1111…1111");
+    expect(address).toBe(button("0x1111…1111. Change account, now 1 of 2"));
+    fireEvent.click(address);
     expect(await screen.findByRole("button", { name: /^alice.eth/ })).toBeDefined();
     expect(button(/^Account 2/)).toBeDefined();
 
@@ -192,10 +194,10 @@ describe("the account window", () => {
     const { unmount } = render(<App />);
     await connect(accounts);
     openAccount();
-    fireEvent.click(button("Change account, now 1 of 2"));
+    fireEvent.click(button(/Change account, now 1 of 2$/));
     fireEvent.click(button(/^Account 2/));
     expect(latest.address).toBe(second);
-    expect(button("Change account, now 2 of 2")).toBeDefined();
+    expect(button(/Change account, now 2 of 2$/)).toBeDefined();
     unmount();
     render(<App />);
     await waitFor(() => expect(latest.address).toBe(second));

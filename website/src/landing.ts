@@ -120,22 +120,28 @@ function sealMessages(): void {
   };
   input.addEventListener("input", send);
 
-  /** Types the first message itself, unless the visitor is faster. */
+  // It types the first message itself, until the visitor takes over.
+  const message = input.value;
+  let typed = 0;
+  let timer: ReturnType<typeof setInterval> | undefined;
   const typeByItself = (): void => {
-    const message = input.value;
-    let length = 0;
-    const timer = setInterval(() => {
-      if (document.activeElement === input) {
-        clearInterval(timer);
-        input.value = message;
-      } else {
-        length++;
-        input.value = message.slice(0, length);
-        if (length === message.length) clearInterval(timer);
-      }
+    if (typed > 0) return;
+    timer = setInterval(() => {
+      typed++;
+      input.value = message.slice(0, typed);
+      if (typed === message.length) clearInterval(timer);
       send();
     }, 45);
   };
+  const takeOver = (): void => {
+    const isTyping = typed > 0 && typed < message.length;
+    typed = message.length;
+    if (!isTyping) return;
+    clearInterval(timer);
+    input.value = message;
+    send();
+  };
+  input.addEventListener("focus", takeOver, { once: true });
   if (wantsMotion) whenSeen(lane, typeByItself);
   else send();
 }

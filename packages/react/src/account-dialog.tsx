@@ -190,7 +190,7 @@ function Overview({ balance, tokens, onOpen, onSend }: OverviewProps): ReactElem
             <button
               type="button"
               className="jabat-short-address"
-              aria-label={`Change account, now ${addresses.indexOf(address) + 1} of ${addresses.length}`}
+              aria-label={`${shorten(address)}. Change account, now ${addresses.indexOf(address) + 1} of ${addresses.length}`}
               title={address}
               onClick={() => onOpen("accounts")}
             >
