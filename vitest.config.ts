@@ -49,7 +49,11 @@ export default defineConfig({
             { find: "virtual:jabat-styles", replacement: source("vanilla/test/styles.ts") },
           ],
         },
-        test: { name: "preact", include: ["packages/vanilla/test/**/*.test.tsx", interfaceTests] },
+        test: {
+          name: "preact",
+          include: ["packages/vanilla/test/**/*.test.tsx", interfaceTests],
+          setupFiles: "packages/vanilla/test/setup.ts",
+        },
       },
     ],
   },
