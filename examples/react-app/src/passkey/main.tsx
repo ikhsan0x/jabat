@@ -13,7 +13,7 @@ import "../page.css";
 import { isHonest, useConnection } from "../connection.ts";
 import { OpenLink, ProposalView, RequestView } from "../connection-views.tsx";
 import { isBackedUp, ManagePage, Overview } from "./manage.tsx";
-import { signRequest, TEST_CHAIN } from "./signer.ts";
+import { capabilities, signRequest, TEST_CHAIN } from "./signer.ts";
 import { explain, shorten, useFingerprintWallet } from "./use-wallet.ts";
 import { Welcome } from "./welcome.tsx";
 
@@ -42,7 +42,7 @@ function Wallet(): ReactElement {
   const [isExpected, setIsExpected] = useState(false);
 
   /** Asks for the fingerprint, and has the account sign something. */
-  const signWith = async (task: (account: HDAccount) => Promise<string>): Promise<string> => {
+  const signWith = async <T,>(task: (account: HDAccount) => Promise<T>): Promise<T> => {
     setIsSigning(true);
     try {
       return await wallet.unlock((_, account) => task(account));
@@ -55,6 +55,7 @@ function Wallet(): ReactElement {
   const connection = useConnection({
     storageKey: "jabat-passkey-session",
     sign: (asked) => signWith((account) => signRequest(account, asked)),
+    capabilities,
     isOnlyWhileVisible: true,
   });
   const { proposal, session, request, notice } = connection;

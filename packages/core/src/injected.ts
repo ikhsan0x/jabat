@@ -112,6 +112,15 @@ export async function connectInjected(
   return new InjectedSession(wallet.provider, chains, addresses);
 }
 
+/**
+ * What the wallet answers whatever its chain is, and without a window. The user must not be asked to
+ * switch for it, and it need not wait for them.
+ */
+const ANSWERED_ANYWHERE: ReadonlySet<string> = new Set([
+  "wallet_getCapabilities",
+  "wallet_getCallsStatus",
+]);
+
 class InjectedSession implements Session {
   accounts: readonly string[];
   readonly #provider: Eip1193Provider;
@@ -131,6 +140,8 @@ class InjectedSession implements Session {
 
   request(request: WalletRequest, options: RequestOptions = {}): Promise<unknown> {
     const { timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS } = options;
+    const { method, params } = request;
+    if (ANSWERED_ANYWHERE.has(method)) return this.#call({ method, params }, timeoutMs);
     // An extension has one active chain for the whole page. Requests run one at a time, so
     // that switching the chain for one of them cannot redirect another.
     const result = this.#queue.then(() => this.#run(request, timeoutMs));

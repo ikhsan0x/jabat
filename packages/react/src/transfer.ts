@@ -96,6 +96,11 @@ export function decodeTransfer(data: string): { to: string; amount: bigint } | n
   return to && amount ? { to: `0x${to}`, amount: BigInt(`0x${amount}`) } : null;
 }
 
+/** Whether the data is `approve(address,uint256)`, which lets someone else take a token. */
+export function decodeApproval(data: string): boolean {
+  return /^0x095ea7b3[0-9a-f]{128}$/i.test(data);
+}
+
 /** Turns what the user typed into the smallest unit, without ever rounding. */
 export function parseAmount(text: string, { symbol, decimals }: Asset): bigint {
   const [, whole = "", fraction = ""] = /^(\d*)(?:\.(\d*))?$/.exec(text.trim()) ?? [];

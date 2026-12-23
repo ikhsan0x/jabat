@@ -51,5 +51,7 @@ instead, call the connector's `cancelPairing()`.
   contains a key: a script that can read it can send requests to the wallet.
 - `switchChain` works for the chains the user approved. For others, connect again.
 - Reading the chain goes through your `transports`, not through the wallet.
+- `sendCalls` works with every wallet. One that knows no batches is asked for one call after the other, unless you
+  set `forceAtomic`. `getCallsStatus` then needs no wallet.
 - Without wagmi, `createEthereumProvider` from `@jabat/core` turns a session into an EIP-1193 provider for
   viem, ethers and others.

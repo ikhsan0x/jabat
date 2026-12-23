@@ -74,6 +74,30 @@ const signedIn = await proposal.approve({ accounts: [account], signIn, ...option
   and the app asks again if it needs to.
 - `signMessage` is what you do for `personal_sign`, or for `solana_signMessage` on a Solana chain.
 
+## Several transactions at once
+
+Apps can send a batch of calls with `wallet_sendCalls` ([ERC-5792](https://eips.ethereum.org/EIPS/eip-5792)), such as an
+approval and a swap. Say that you support it when you approve, by chain id in hex:
+
+```ts
+const approved = await proposal.approve({
+  accounts,
+  capabilities: { "0x1": { atomic: { status: "unsupported" } } },
+  ...options,
+});
+```
+
+The status is `supported` if you turn a batch into one transaction, and `unsupported` if you send one after the other.
+The app remembers it, and answers `wallet_getCapabilities` itself, because your wallet may be closed by then. If you
+leave it out, the app sends one `eth_sendTransaction` after the other.
+
+- **Show every call**, and what it does, before the user approves them all.
+- **Refuse with code 5760** if `atomicRequired` is `true` and you cannot promise all or nothing.
+- **Make the id from the hashes**, with `{ id: createCallsId(chainId, hashes) }`, and `null` for each call that was not
+  sent. The app can then follow the batch without your wallet. Otherwise it has to ask you with
+  `wallet_getCallsStatus`, and only extensions are asked.
+- **Stop at the first that fails.** The rest may depend on it.
+
 ## Coming back to a session
 
 A session lasts up to seven days. Pick it up again whenever your wallet starts:

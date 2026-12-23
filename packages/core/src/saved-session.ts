@@ -1,9 +1,11 @@
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
+import type { Capabilities } from "./calls.ts";
 import type { Role } from "./crypto.ts";
 import { JabatError } from "./errors.ts";
 import {
   type AppMetadata,
   isAccountId,
+  isCapabilities,
   isNonEmptyArrayOf,
   isRequestId,
   parseMetadata,
@@ -17,6 +19,8 @@ export interface SessionRecord {
   readonly secret: Uint8Array;
   readonly accounts: readonly string[];
   readonly expiresAt: number;
+  /** What the wallet said that it can do. Only the app needs it. */
+  readonly capabilities?: Capabilities;
 }
 
 export interface WalletSessionRecord extends SessionRecord {
@@ -65,7 +69,7 @@ function parseRecord(
 ): { record: SessionRecord; value: Record<string, unknown> } {
   const value = parseJsonObject(saved);
   if (value?.version !== FORMAT_VERSION || value.role !== role) throw malformed();
-  const { relayUrl, secret, accounts, expiresAt } = value;
+  const { relayUrl, secret, accounts, expiresAt, capabilities } = value;
   if (
     typeof relayUrl !== "string" ||
     typeof secret !== "string" ||
@@ -77,7 +81,14 @@ function parseRecord(
   }
   assertRelayUrl(relayUrl);
   assertNotExpired(expiresAt);
-  return { record: { relayUrl, secret: hexToBytes(secret), accounts, expiresAt }, value };
+  const record = {
+    relayUrl,
+    secret: hexToBytes(secret),
+    accounts,
+    expiresAt,
+    ...(isCapabilities(capabilities) && { capabilities }),
+  };
+  return { record, value };
 }
 
 function assertNotExpired(deadline: number): void {

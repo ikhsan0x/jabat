@@ -62,6 +62,7 @@ as [in React](https://github.com/ikhsan0x/jabat/tree/main/packages/react#the-con
 | `subscribe(listener)`                            | Calls the listener with the state, now and after every change. Returns a function that stops it                                                                                    |
 | `connect(wallet?)`, `cancel()`, `disconnect()`   | Start and end a connection, for an interface of your own                                                                                                                           |
 | `switchChain(chainId)`, `selectAccount(address)` | Change the network and the account                                                                                                                                                 |
+| `sendCalls(calls, options?)`                     | Sends [several transactions at once](https://github.com/ikhsan0x/jabat/tree/main/packages/react#several-transactions-at-once), if the wallet can                                   |
 | `signIn()`, `signOut()`                          | Prove to [your server](https://github.com/ikhsan0x/jabat/tree/main/packages/react#signing-in) that the account is theirs, and leave it again                                       |
 | `destroy()`                                      | Removes everything from the page. The session goes on                                                                                                                              |
 

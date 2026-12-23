@@ -1,4 +1,5 @@
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
+import type { Capabilities } from "./calls.ts";
 import {
   derivePairingKeys,
   deriveSessionSecret,
@@ -111,7 +112,7 @@ export async function createPairing(options: CreatePairingOptions): Promise<Pair
       fail("rejected", "The wallet rejected the connection");
     } else if (answer?.type === "approve") {
       confirm();
-      const { accounts, lifetime } = answer;
+      const { accounts, lifetime, capabilities } = answer;
       if (!accounts.every((account) => chains.includes(chainOf(account) ?? ""))) {
         fail("protocol_error", "The wallet approved accounts on chains that were not requested");
         return;
@@ -125,7 +126,13 @@ export async function createPairing(options: CreatePairingOptions): Promise<Pair
       }
       settle(() => {
         const expiresAt = Date.now() + Math.min(lifetime, MAX_LIFETIME_SECONDS) * 1000;
-        const record = { relayUrl, secret: sessionSecret, accounts, expiresAt };
+        const record = {
+          relayUrl,
+          secret: sessionSecret,
+          accounts,
+          expiresAt,
+          ...(capabilities && { capabilities }),
+        };
         const proof = signIn && answer.signIn ? matchProof(signIn, accounts, answer.signIn) : null;
         const session = new AppSession(record, connectTransport, proof);
         session.announce();
@@ -260,10 +267,14 @@ export class AppSession implements Session {
   /**
    * Asks the wallet to do something and resolves with its answer.
    *
-   * A wallet that is away gets the request when it comes back, if that is before the timeout.
+   * A wallet that is away gets the request when it comes back, if that is before the timeout. What
+   * it can do was part of its approval, so `wallet_getCapabilities` is answered without it.
    */
   request(request: WalletRequest, options: RequestOptions = {}): Promise<unknown> {
     const { chainId, method, params } = request;
+    if (method === "wallet_getCapabilities") {
+      return Promise.resolve(pickChains(this.#record.capabilities ?? {}, params));
+    }
     const { timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS } = options;
     const id = randomId();
     return new Promise((resolve, reject) => {
@@ -332,4 +343,14 @@ export class AppSession implements Session {
       request.reject(new JabatError("disconnected", "The session ended"));
     }
   }
+}
+
+/** Leaves out what the app did not ask for. */
+function pickChains(capabilities: Capabilities, params: unknown): Capabilities {
+  const [, chains] = Array.isArray(params) ? params : [];
+  if (!Array.isArray(chains)) return capabilities;
+  const wanted = new Set(["0x0", ...chains].map(Number));
+  return Object.fromEntries(
+    Object.entries(capabilities).filter(([chain]) => wanted.has(Number(chain))),
+  );
 }

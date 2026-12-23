@@ -66,6 +66,33 @@ const resumed = resumeAppSession(localStorage.getItem("session") ?? "");
 What `save()` returns contains the key of the session. A script that can read it can send requests to the
 wallet, which the user still has to approve.
 
+## Several transactions at once
+
+`sendCalls` sends a batch with as few approvals as the wallet allows, and `getCallsStatus` tells how it went:
+
+```ts
+import { getCallsStatus, sendCalls } from "@jabat/core";
+
+const chainId = "eip155:1";
+const id = await sendCalls(session, {
+  chainId,
+  from,
+  calls: [{ to: token, data }, { to: exchange }],
+});
+const { outcome } = await getCallsStatus(session, {
+  chainId,
+  id,
+  // Any RPC endpoint can answer this, also while the wallet is closed.
+  fetchReceipt: (hash) => rpc("eth_getTransactionReceipt", [hash]),
+});
+```
+
+Wallets that know no batches are asked for one call after the other. Pass `isAtomic: true` if either all or none must
+happen, and `waitBetween` to wait until each is confirmed.
+
+`createEthereumProvider` does the same for `wallet_sendCalls`, so viem and wagmi can send batches to every wallet. Give
+it `read` to answer what only reads the chain, such as `eth_getTransactionReceipt`.
+
 ## Signing in
 
 `createPairing` takes a `signIn` request, so that the wallet can sign in while it connects. Wallets that do not

@@ -168,20 +168,16 @@ const SEPOLIA = "eip155:11155111";
 
 /** Sends nothing to the user's own account, which only costs the fee, and only on a test network. */
 function SendTransaction(): ReactElement | null {
-  const { session, chainId, address } = useJabat();
+  const { chainId, address, sendCalls } = useJabat();
   const [outcome, setOutcome] = useState<string | null>(null);
   const [isWaiting, setIsWaiting] = useState(false);
   if (chainId !== SEPOLIA) return null;
 
-  const send = async (): Promise<void> => {
+  const send = async (count: number): Promise<void> => {
     setIsWaiting(true);
     setOutcome("Waiting for the wallet");
     try {
-      await session?.request({
-        chainId,
-        method: "eth_sendTransaction",
-        params: [{ from: address, to: address, value: "0x0" }],
-      });
+      await sendCalls(Array(count).fill({ to: address }));
       setOutcome("Sent. Open your account to follow it.");
     } catch (error) {
       setOutcome(`Not sent: ${error instanceof Error ? error.message : error}`);
@@ -193,20 +189,31 @@ function SendTransaction(): ReactElement | null {
   return (
     <section>
       <p>
-        On Sepolia you can also send a transaction. It moves nothing, but the fee takes some{" "}
+        On Sepolia you can also send a transaction, or two with one approval if your wallet allows
+        that. They move nothing, but the fee takes some{" "}
         <a href="https://sepolia-faucet.pk910.de" target="_blank" rel="noreferrer">
           free test ETH
         </a>
         .
       </p>
-      <button
-        type="button"
-        className="jabat-button jabat-secondary"
-        disabled={isWaiting}
-        onClick={() => void send()}
-      >
-        Send a test transaction
-      </button>
+      <div className="choices">
+        <button
+          type="button"
+          className="jabat-button jabat-secondary"
+          disabled={isWaiting}
+          onClick={() => void send(1)}
+        >
+          Send a test transaction
+        </button>
+        <button
+          type="button"
+          className="jabat-button jabat-secondary"
+          disabled={isWaiting}
+          onClick={() => void send(2)}
+        >
+          Send two at once
+        </button>
+      </div>
       <output>{outcome}</output>
     </section>
   );

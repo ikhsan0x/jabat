@@ -103,12 +103,22 @@ interface RequestViewProps {
 
 export function RequestView(props: RequestViewProps): ReactElement {
   const { appUrl, request, isBusy = false, onAnswer } = props;
-  const explanation = useExplanation(request);
-  const text = explanation?.facts.join("\n") ?? describeParams(request);
+  const steps = useExplanation(request);
+  const text = describeParams(request);
   const signIn = request.method === "personal_sign" ? parseSignInMessage(text) : null;
+  const [first] = steps ?? [];
+  const isBatch = steps && steps.length > 1;
   return (
     <section>
-      <h2>{signIn ? `Sign in to ${signIn.domain}?` : (explanation?.title ?? request.method)}</h2>
+      <h2>
+        {signIn
+          ? `Sign in to ${signIn.domain}?`
+          : isBatch
+            ? `Do these ${steps.length} things?`
+            : first
+              ? `${first.title}?`
+              : request.method}
+      </h2>
       <p>On {request.chainId}</p>
       {signIn && signIn.domain !== hostOf(appUrl) && (
         <p role="alert">
@@ -116,13 +126,28 @@ export function RequestView(props: RequestViewProps): ReactElement {
           get into your account at {signIn.domain}. Decline this.
         </p>
       )}
-      <pre>{text}</pre>
-      {explanation?.warning && <p role="alert">{explanation.warning}</p>}
+      {steps ? (
+        steps.map(({ title, facts, warning }, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: The steps never change their order.
+          <div key={index} className="step">
+            {isBatch && (
+              <h3>
+                {index + 1}. {title}
+              </h3>
+            )}
+            <pre>{facts.join("\n")}</pre>
+            {warning && <p role="alert">{warning}</p>}
+          </div>
+        ))
+      ) : (
+        <pre>{text}</pre>
+      )}
+      {isBatch && isBusy && <p>Sending one after the other. Keep this window open.</p>}
       <div className="choices">
         <button
           type="button"
           className="jabat-button"
-          disabled={isBusy || explanation === undefined}
+          disabled={isBusy || steps === undefined}
           onClick={() => onAnswer(true)}
         >
           Approve
@@ -130,6 +155,8 @@ export function RequestView(props: RequestViewProps): ReactElement {
         <button
           type="button"
           className="jabat-button jabat-secondary"
+          // It is too late to decline what is on its way.
+          disabled={isBusy}
           onClick={() => onAnswer(false)}
         >
           Decline

@@ -154,6 +154,17 @@ describe("connectInjected", () => {
     expect(methods).toEqual(["eth_accounts", "eth_accounts"]);
   });
 
+  it("asks what the wallet can do without a switch, and without waiting for the user", async () => {
+    const provider = new FakeProvider();
+    const session = await connectInjected(walletWith(provider), { chains });
+    void session.request({ chainId: "eip155:1", method: "hang" }).catch(() => {});
+    for (const method of ["wallet_getCapabilities", "wallet_getCallsStatus"]) {
+      await expect(session.request({ chainId: "eip155:10", method })).resolves.toBe("ok");
+    }
+    expect(provider.log).toEqual(["wallet_getCapabilities on 0x1", "wallet_getCallsStatus on 0x1"]);
+    session.close();
+  });
+
   it("runs concurrent requests on the chain each one asked for", async () => {
     const provider = new FakeProvider();
     const session = await connectInjected(walletWith(provider), { chains });

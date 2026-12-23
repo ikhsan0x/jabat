@@ -40,6 +40,8 @@ export class FakeChain {
   readonly prices: Record<string, bigint> = {};
   readonly names: Record<string, Address> = {};
   readonly codes: Record<string, Hex> = {};
+  /** `0x1` for each transaction that worked, and `0x0` for those that did not. */
+  readonly receipts: Record<string, Hex> = {};
   gas = 21_000n;
   gasPrice = 1_000_000_000n;
   /** What an Optimism network adds, if it is one. */
@@ -72,6 +74,8 @@ export class FakeChain {
         return `0x${(this.balances[first.toLowerCase()] ?? 0n).toString(16)}`;
       case "eth_getCode":
         return this.codes[first.toLowerCase()] ?? "0x";
+      case "eth_getTransactionReceipt":
+        return this.receipts[first] ? { status: this.receipts[first] } : null;
       case "eth_gasPrice":
         return `0x${this.gasPrice.toString(16)}`;
       case "eth_estimateGas":

@@ -510,6 +510,7 @@ function TokenList({ tokens, onSend }: TokenListProps): ReactElement {
 const OUTCOMES: Readonly<Record<Activity["status"], { label: string; glyph: GlyphName }>> = {
   pending: { label: "Sent", glyph: "clock" },
   confirmed: { label: "Confirmed", glyph: "check" },
+  partial: { label: "Partly failed", glyph: "failed" },
   failed: { label: "Failed", glyph: "failed" },
 };
 
@@ -518,9 +519,10 @@ function ActivityList(): ReactElement {
   const { networkOf } = useJabatStore();
   return (
     <ul className="jabat-activity">
-      {activity.map(({ id, chainId, title, time, status }) => {
+      {activity.map(({ id, transactions, chainId, title, time, status }) => {
         const network = networkOf(chainId);
-        const url = explorerLink(network, "transaction", id);
+        const hash = transactions.at(-1);
+        const url = hash ? explorerLink(network, "transaction", hash) : null;
         const { label } = OUTCOMES[status];
         const content = (
           <>

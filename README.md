@@ -23,6 +23,8 @@ other directly, and whoever carries the messages cannot read them.
 - **End-to-end encryption.** Relays forward messages that they cannot read.
 - **Sessions that last.** Users stay connected for up to seven days, through lost connections, reloads and
   restarts. App and wallet can be on the same phone.
+- **Several transactions with one approval**, such as an approval and a swap, with wallets that support it. All others
+  are asked for one after the other.
 - **Signing in**, so that your own server knows whose account it is. With wallets that support it, in the same step.
 - **An account window** with the ENS name, the balance, the tokens and their value in dollars, a form to send them,
   a choice of networks and accounts, and the transactions of the user. No indexing service is needed.

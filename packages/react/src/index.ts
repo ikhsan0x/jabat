@@ -1,3 +1,4 @@
+export type { Call } from "@jabat/core";
 export type { Activity } from "./activity.ts";
 export { ConnectButton, type ConnectButtonProps } from "./connect-button.tsx";
 export { ConnectModal, type ConnectModalProps } from "./connect-modal.tsx";

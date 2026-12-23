@@ -88,17 +88,20 @@ garbage.
 Chains are [CAIP-2](https://chainagnostic.org/CAIPs/caip-2) ids and accounts are
 [CAIP-10](https://chainagnostic.org/CAIPs/caip-10) ids.
 
-| `type`     | From   | Other fields                                                                                             |
-| ---------- | ------ | -------------------------------------------------------------------------------------------------------- |
-| `proposal` | app    | `publicKey`, `metadata` (`name`, `url`, optional `description` and `icon`), `chains`, optional `signIn`  |
-| `cancel`   | app    |                                                                                                          |
-| `approve`  | wallet | `publicKey`, `accounts` (at least one, all on proposed chains), `lifetime` in seconds, optional `signIn` |
-| `reject`   | wallet |                                                                                                          |
+| `type`     | From   | Other fields                                                                                                                |
+| ---------- | ------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `proposal` | app    | `publicKey`, `metadata` (`name`, `url`, optional `description` and `icon`), `chains`, optional `signIn`                     |
+| `cancel`   | app    |                                                                                                                             |
+| `approve`  | wallet | `publicKey`, `accounts` (at least one, all on proposed chains), `lifetime` in seconds, optional `signIn` and `capabilities` |
+| `reject`   | wallet |                                                                                                                             |
 
 - The app sends its `proposal` before it shows the URI. A wallet that finds no proposal in its inbox, or
   also finds a `cancel`, treats the URI as expired.
 - The wallet confirms the proposal to the relay only after the user has decided, so that the URI can be
   opened again until then.
+- `capabilities` is what the wallet would answer to `wallet_getCapabilities`
+  ([ERC-5792](https://eips.ethereum.org/EIPS/eip-5792)): an object by chain id in hex. The app answers that request
+  from it, and does not send it to the wallet. Without it, the wallet can do nothing special.
 - The app takes the first `approve` or `reject`, and then sends `cancel`. That dismisses any other wallet
   that has the proposal open.
 

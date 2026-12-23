@@ -45,6 +45,7 @@ export type UseJabatResult = JabatState &
     | "openPasskeyWallet"
     | "signIn"
     | "signOut"
+    | "sendCalls"
   >;
 
 /** @internal */
@@ -59,7 +60,7 @@ export function useJabat(): UseJabatResult {
   const store = useJabatStore();
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, () => INITIAL_STATE);
   const { connect, cancel, disconnect, switchChain, selectAccount, openPasskeyWallet } = store;
-  const { signIn, signOut } = store;
+  const { signIn, signOut, sendCalls } = store;
   return {
     ...state,
     connect,
@@ -70,5 +71,6 @@ export function useJabat(): UseJabatResult {
     openPasskeyWallet,
     signIn,
     signOut,
+    sendCalls,
   };
 }

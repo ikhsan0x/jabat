@@ -1,5 +1,6 @@
 /** What both demo wallets do in the same way: hold one connection to an app. */
 import {
+  type Capabilities,
   createSignInMessage,
   openPairing,
   type Proposal,
@@ -37,7 +38,9 @@ export type SignMessage = (message: string) => Promise<string>;
 export interface ConnectionOptions {
   /** A real wallet keeps this where it keeps its other secrets. */
   readonly storageKey: string;
-  readonly sign: (request: WalletRequest) => Promise<string>;
+  readonly sign: (request: WalletRequest) => Promise<unknown>;
+  /** What the wallet can do beyond the usual. The app gets it with the approval. */
+  readonly capabilities?: Capabilities;
   /**
    * Lets go of the connection while nobody looks at the page. Otherwise a forgotten tab would take
    * the requests that the window in front is waiting for.
@@ -54,7 +57,7 @@ function takeUriFromAddress(): string | null {
 }
 
 export function useConnection(options: ConnectionOptions): Connection {
-  const { storageKey, isOnlyWhileVisible = false } = options;
+  const { storageKey, capabilities, isOnlyWhileVisible = false } = options;
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [session, setSession] = useState<WalletSession | null>(null);
   const [request, setRequest] = useState<PendingRequest | null>(null);
@@ -96,7 +99,7 @@ export function useConnection(options: ConnectionOptions): Connection {
   );
 
   /** Shows the request and waits for the decision. A newer request replaces an open one. */
-  const askUser = useCallback((incoming: WalletRequest): Promise<string> => {
+  const askUser = useCallback((incoming: WalletRequest): Promise<unknown> => {
     void pending.current?.answer(false);
     return new Promise((resolve, reject) => {
       const finish = async (message: string): Promise<true> => {
@@ -175,7 +178,8 @@ export function useConnection(options: ConnectionOptions): Connection {
       }
     }
     try {
-      adopt(await proposal.approve({ accounts, ...(signIn && { signIn }), ...sessionOptions }));
+      const extras = { ...(signIn && { signIn }), ...(capabilities && { capabilities }) };
+      adopt(await proposal.approve({ accounts, ...extras, ...sessionOptions }));
       setProposal(null);
       setNotice("Go back to the app to continue.");
       return true;

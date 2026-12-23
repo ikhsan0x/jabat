@@ -5,11 +5,14 @@ import {
   createStorage,
   disconnect,
   getAccount,
+  getCallsStatus,
+  getCapabilities,
   reconnect,
+  sendCalls,
   signMessage,
   switchChain,
 } from "@wagmi/core";
-import { createWalletClient, custom, type Hex, http, verifyMessage } from "viem";
+import { createWalletClient, custom, type Hex, http, type Transport, verifyMessage } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { mainnet, optimism, polygon } from "viem/chains";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,10 +23,15 @@ const account = privateKeyToAccount(generatePrivateKey());
 
 let relay: MemoryRelay;
 let stored: Map<string, string>;
+/** How the page reads Ethereum. */
+let ethereum: Transport;
+let answer: RequestHandler;
 
 beforeEach(() => {
   relay = new MemoryRelay();
   stored = new Map();
+  ethereum = http();
+  answer = sign;
 });
 
 /** What a page creates each time it loads. */
@@ -31,7 +39,7 @@ function loadPage() {
   const config = createConfig({
     chains: [mainnet, optimism, polygon],
     multiInjectedProviderDiscovery: false,
-    transports: { [mainnet.id]: http(), [optimism.id]: http(), [polygon.id]: http() },
+    transports: { [mainnet.id]: ethereum, [optimism.id]: http(), [polygon.id]: http() },
     storage: createStorage({
       storage: {
         getItem: (key) => stored.get(key) ?? null,
@@ -69,7 +77,7 @@ async function approve(uri: string, chainIds: readonly number[] = [1, 10]): Prom
   const proposal = await openPairing(uri, { connectTransport: relay.connect });
   return proposal.approve({
     accounts: chainIds.map((id) => `eip155:${id}:${account.address}`),
-    onRequest: sign,
+    onRequest: answer,
   });
 }
 
@@ -155,6 +163,35 @@ describe("jabat connector", () => {
       await result;
       expect(getAccount(config).status).toBe("disconnected");
     }
+  });
+
+  it("sends batches with a wallet that knows none, and follows them without it", async () => {
+    const [first, second] = [`0x${"a".repeat(64)}`, `0x${"b".repeat(64)}`];
+    const hashes = [first, second];
+    answer = vi.fn(async ({ method }) => {
+      if (method !== "eth_sendTransaction") throw new RpcError(4200, "Unsupported");
+      return hashes.shift();
+    });
+    const receipts: Record<string, object> = {};
+    ethereum = custom({
+      request: async ({ method, params }: { method: string; params: [string] }) => {
+        if (method !== "eth_getTransactionReceipt") throw new Error(`Not expected: ${method}`);
+        return receipts[params[0]] ?? null;
+      },
+    });
+    const { config } = await connectPage();
+    expect(await getCapabilities(config)).toEqual({});
+    const calls = [{ to: account.address }, { to: account.address, value: 1n }] as const;
+    await expect(sendCalls(config, { calls, forceAtomic: true })).rejects.toThrow("atomic");
+    expect(answer).not.toHaveBeenCalled();
+    const { id } = await sendCalls(config, { calls });
+    expect(answer).toHaveBeenCalledTimes(2);
+    expect(await getCallsStatus(config, { id })).toMatchObject({ status: "pending" });
+    for (const hash of [first, second]) {
+      receipts[hash] = { status: "0x1", blockNumber: "0x1", gasUsed: "0x1" };
+    }
+    expect(await getCallsStatus(config, { id })).toMatchObject({ status: "success", chainId: 1 });
+    expect(answer).toHaveBeenCalledTimes(2);
   });
 
   it("gives viem a provider that works by itself", async () => {

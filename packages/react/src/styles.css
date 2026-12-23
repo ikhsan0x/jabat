@@ -722,6 +722,7 @@ a.jabat-row {
   color: var(--jabat-good);
 }
 
+.jabat-outcome.jabat-partial,
 .jabat-outcome.jabat-failed {
   background: color-mix(in srgb, var(--jabat-bad) 14%, transparent);
   color: var(--jabat-bad);

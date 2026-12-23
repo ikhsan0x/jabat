@@ -1,4 +1,5 @@
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
+import type { Capabilities } from "./calls.ts";
 import { derivePairingKeys, deriveSessionSecret, generateKeyPair } from "./crypto.ts";
 import { JabatError, RpcError, RpcErrorCode } from "./errors.ts";
 import { Link } from "./link.ts";
@@ -61,6 +62,11 @@ export interface ApproveOptions extends WalletSessionOptions {
   readonly accounts: readonly string[];
   /** The answer to {@link Proposal.signIn}, if the user agreed to it. */
   readonly signIn?: SignInProof;
+  /**
+   * What the wallet can do beyond the usual, as it would answer `wallet_getCapabilities`. The app
+   * remembers it, so it never has to ask.
+   */
+  readonly capabilities?: Capabilities;
   /** How long the session may last. Defaults to seven days, which is also the maximum. */
   readonly lifetimeMs?: number;
 }
@@ -146,7 +152,8 @@ export class Proposal {
    * user goes back to the browser.
    */
   async approve(options: ApproveOptions): Promise<WalletSession> {
-    const { accounts, signIn, lifetimeMs = MAX_LIFETIME_SECONDS * 1000 } = options;
+    const { accounts, signIn, capabilities } = options;
+    const { lifetimeMs = MAX_LIFETIME_SECONDS * 1000 } = options;
     if (
       accounts.length === 0 ||
       !accounts.every((account) => this.chains.includes(chainOf(account) ?? ""))
@@ -182,6 +189,7 @@ export class Proposal {
         accounts: [...accounts],
         lifetime,
         ...(signIn && { signIn }),
+        ...(capabilities && { capabilities }),
       });
     } finally {
       this.#link.close();

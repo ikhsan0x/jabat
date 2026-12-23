@@ -7,6 +7,19 @@ export {
   type ResumeAppSessionOptions,
   resumeAppSession,
 } from "./app.ts";
+export {
+  type Call,
+  type CallsOutcome,
+  type CallsStatus,
+  type Capabilities,
+  createCallsId,
+  type GetCallsStatusOptions,
+  getCallsStatus,
+  getCapabilities,
+  parseCallsId,
+  type SendCallsOptions,
+  sendCalls,
+} from "./calls.ts";
 export { JabatError, type JabatErrorCode, RpcError, RpcErrorCode } from "./errors.ts";
 export {
   createEthereumProvider,

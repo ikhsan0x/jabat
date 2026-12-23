@@ -244,3 +244,13 @@ textarea {
 [role="alert"] {
   color: light-dark(#b42318, #ff9d94);
 }
+
+.step {
+  display: grid;
+  gap: 8px;
+}
+
+.step h3 {
+  margin: 0;
+  font-size: 1rem;
+}

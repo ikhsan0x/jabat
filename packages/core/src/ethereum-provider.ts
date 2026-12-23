@@ -1,5 +1,7 @@
-import { RpcError } from "./errors.ts";
+import { type Call, getCapabilities, sendCalls } from "./calls.ts";
+import { RpcError, RpcErrorCode } from "./errors.ts";
 import type { Eip1193Provider } from "./injected.ts";
+import { isRecord } from "./protocol.ts";
 import type { Session } from "./session.ts";
 
 export interface EthereumProviderEvents {
@@ -24,17 +26,28 @@ export interface EthereumProvider extends Eip1193Provider {
 export interface EthereumProviderOptions {
   /** The chain to start with, such as 1. Defaults to the first one the user approved. */
   readonly chainId?: number;
+  /**
+   * Answers what only reads a chain, such as `eth_call`. Pass the requests on to an RPC endpoint.
+   * Without it, the wallet is asked, and few wallets answer.
+   */
+  readonly read?: (
+    chainId: number,
+    request: { readonly method: string; readonly params?: unknown },
+  ) => Promise<unknown>;
 }
 
 const UNSUPPORTED_CHAIN = 4902;
 const DISCONNECTED = 4900;
+const UNSUPPORTED_CAPABILITY = 5700;
+/** The others that start like this need the wallet, or a connection that stays open. */
+const READS = /^eth_(?!sign|send|decrypt|getEncryptionPublicKey|subscribe|unsubscribe)/;
 
 /**
  * Lets Ethereum libraries use a session.
  *
  * It answers questions about accounts and chains itself, and passes everything else on to the
- * wallet. Wallets sign and send, but few of them answer calls that only read the chain. Use an RPC
- * endpoint of your own for those.
+ * wallet. Batches (`wallet_sendCalls`) work with every wallet, because {@link sendCalls} takes the
+ * place of one that does not know them.
  */
 export function createEthereumProvider(
   session: Session,
@@ -88,6 +101,25 @@ export function createEthereumProvider(
     return null;
   };
 
+  const sendBatch = async (params: unknown): Promise<unknown> => {
+    const [batch] = Array.isArray(params) ? params : [];
+    const calls = isRecord(batch) ? readCalls(batch.calls) : null;
+    if (!isRecord(batch) || !calls) {
+      throw new RpcError(RpcErrorCode.InvalidParams, "This is not a batch of calls");
+    }
+    const { chainId: target = active, from: sender = addressesOn(active)[0] } = batch;
+    const [chainId, from] = [`eip155:${Number(target)}`, String(sender)];
+    // A wallet that knows batches gets this one as it is, with everything that the app wants.
+    if ("atomic" in (await getCapabilities(session, chainId, from))) {
+      return session.request({ chainId, method: "wallet_sendCalls", params });
+    }
+    if ([batch, ...(batch.calls as unknown[])].some(needsMore)) {
+      throw new RpcError(UNSUPPORTED_CAPABILITY, "The wallet cannot do all that the app asks for");
+    }
+    const isAtomic = batch.atomicRequired === true;
+    return { id: await sendCalls(session, { chainId, from, calls, isAtomic }) };
+  };
+
   return {
     async request({ method, params }) {
       switch (method) {
@@ -100,7 +132,12 @@ export function createEthereumProvider(
           return String(active);
         case "wallet_switchEthereumChain":
           return switchChain(params);
+        case "wallet_sendCalls":
+          return sendBatch(params);
         default:
+          if (options.read && READS.test(method)) {
+            return options.read(active, { method, ...(params !== undefined && { params }) });
+          }
           return session.request({
             chainId: `eip155:${active}`,
             method,
@@ -115,4 +152,26 @@ export function createEthereumProvider(
       handlers[event].delete(handler);
     },
   };
+}
+
+function readCalls(value: unknown): readonly Call[] | null {
+  if (!Array.isArray(value) || !value.every(isRecord)) return null;
+  try {
+    return value.map(({ to, data, value }) => ({
+      ...(typeof to === "string" && { to }),
+      ...(typeof data === "string" && { data }),
+      ...(value !== undefined && { value: BigInt(String(value)) }),
+    }));
+  } catch {
+    return null;
+  }
+}
+
+/** Whether the app insists on something that only a wallet that knows batches could do. */
+function needsMore(value: unknown): boolean {
+  const { capabilities } = isRecord(value) ? value : {};
+  return (
+    isRecord(capabilities) &&
+    Object.values(capabilities).some((wish) => !(isRecord(wish) && wish.optional === true))
+  );
 }

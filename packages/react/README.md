@@ -131,6 +131,33 @@ wallet is asked, Jabat makes sure that:
 It warns if the recipient is a contract, or the user's own account. Then the user sees everything once more, and the
 wallet asks as well. Names work if they are stored on Ethereum itself, and consist of plain letters and digits.
 
+## Several transactions at once
+
+Swapping a token usually takes two transactions: one to approve it, and one to swap. `sendCalls` lets the wallet show
+both at once, if it can ([ERC-5792](https://eips.ethereum.org/EIPS/eip-5792)):
+
+```tsx
+const { sendCalls, activity } = useJabat();
+
+const swap = async () => {
+  const id = await sendCalls([
+    { to: token, data: approveData },
+    { to: exchange, data: swapData, value: 0n },
+  ]);
+  // Later: "pending", "confirmed", "partial" or "failed".
+  const status = activity.find((item) => item.id === id)?.status;
+};
+```
+
+It works with every Ethereum wallet:
+
+- Wallets that know batches get one request, and some make one transaction of it. MetaMask and Coinbase Wallet do.
+- All others are asked for one after the other. With an RPC URL for the network, Jabat waits until each is confirmed,
+  because the next may build on it. If the user stops in between, or one fails, the rest is not sent.
+
+That means that only a part may happen. If your app cannot live with that, pass `{ isAtomic: true }` as the second
+argument. Wallets that cannot promise all or nothing then send nothing, and `sendCalls` rejects with the code 5760.
+
 ## Signing in
 
 A connected address is only a claim: anyone can send your server any address. If your app keeps something for
@@ -207,6 +234,7 @@ complete example without a database.
 | `connect`, `cancel`, `disconnect` | Start and end a connection                                                                                                |
 | `switchChain(chainId)`            | Changes the network. Rejects if the user declines                                                                         |
 | `selectAccount(address)`          | Changes the account                                                                                                       |
+| `sendCalls(calls, options?)`      | Sends [several transactions](#several-transactions-at-once) at once                                                       |
 | `signInStatus`                    | `signed-in`, `signed-out`, `signing-in` while the wallet is asked, `checking` while your server is, or `unavailable`      |
 | `signIn()`, `signOut()`           | Ask the wallet to [sign in](#signing-in), and leave your server without disconnecting. `signInError` says what went wrong |
 

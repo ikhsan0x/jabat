@@ -1,3 +1,4 @@
+import type { Capabilities } from "./calls.ts";
 import { isRecord } from "./protocol.ts";
 import { isSignInRequest, type SignInProof, type SignInRequest } from "./sign-in.ts";
 
@@ -28,6 +29,8 @@ export type PairingMessage =
       lifetime: number;
       /** Wallets that do not know about it leave it out. */
       signIn?: SignInProof;
+      /** So that the app need not ask a wallet that may be closed. */
+      capabilities?: Capabilities;
     }
   | { type: "reject" };
 
@@ -93,10 +96,17 @@ function isSignInProof(value: unknown): value is SignInProof {
   );
 }
 
+export function isCapabilities(value: unknown): value is Capabilities {
+  return (
+    isRecord(value) &&
+    Object.entries(value).every(([chain, own]) => /^0x[0-9a-f]+$/i.test(chain) && isRecord(own))
+  );
+}
+
 /** Validates a decrypted message of a pairing. */
 export function parsePairingMessage(value: unknown): PairingMessage | null {
   if (!isRecord(value)) return null;
-  const { type, publicKey, chains, accounts, lifetime, signIn } = value;
+  const { type, publicKey, chains, accounts, lifetime, signIn, capabilities } = value;
   if (type === "cancel" || type === "reject") return { type };
   if (!matches(publicKey, PUBLIC_KEY)) return null;
   if (type === "proposal") {
@@ -108,7 +118,14 @@ export function parsePairingMessage(value: unknown): PairingMessage | null {
   if (type === "approve") {
     if (!isNonEmptyArrayOf(accounts, isAccountId)) return null;
     if (typeof lifetime !== "number" || !(lifetime > 0)) return null;
-    return { type, publicKey, accounts, lifetime, ...(isSignInProof(signIn) && { signIn }) };
+    return {
+      type,
+      publicKey,
+      accounts,
+      lifetime,
+      ...(isSignInProof(signIn) && { signIn }),
+      ...(isCapabilities(capabilities) && { capabilities }),
+    };
   }
   return null;
 }

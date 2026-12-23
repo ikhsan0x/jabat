@@ -1,6 +1,7 @@
 import {
   type AppMetadata,
   type AppSession,
+  type Call,
   type ConnectTransport,
   connectExtension,
   createPairing,
@@ -11,12 +12,14 @@ import {
   resumeAppSession,
   type Session,
   type SignInProof,
+  sendCalls,
   watchExtensions,
 } from "@jabat/core";
 import { type Activity, ActivityLog } from "./activity.ts";
 import { currentChain, switchChain, watchChain } from "./extension-chain.ts";
 import { EthereumReader } from "./networks/ethereum.ts";
 import { describeNetwork, type Network, type NetworkConfig } from "./networks/network.ts";
+import { waitUntilConfirmed } from "./networks/rpc.ts";
 import { ObservedSession } from "./observed-session.ts";
 import {
   canOpenWindow,
@@ -183,6 +186,8 @@ export class JabatStore {
   readonly #listeners = new Set<() => void>();
   #state: JabatState = INITIAL_STATE;
   #pairing: Pairing | null = null;
+  /** The session with an extension, without the one around it that follows the requests. */
+  #extension: Session | null = null;
   /** Identifies the latest attempt. Whatever an older one still does is ignored. */
   #attempt = 0;
   /** How many requests the passkey wallet has not answered yet. */
@@ -193,10 +198,15 @@ export class JabatStore {
     this.config = config;
     const storage = config.storage === undefined ? defaultStorage() : config.storage;
     this.#memory = new ConnectionMemory(storage);
-    this.#activity = new ActivityLog(storage, this.networkOf, () => {
-      this.#state = { ...this.#state, activity: this.#activity.items };
-      this.#notify();
-    });
+    this.#activity = new ActivityLog(
+      storage,
+      this.networkOf,
+      () => {
+        this.#state = { ...this.#state, activity: this.#activity.items };
+        this.#notify();
+      },
+      () => this.#extension,
+    );
     this.#signIn = new SignInTracker(config.signIn, () => {
       this.#state = { ...this.#state, ...this.#signIn.state };
       this.#notify();
@@ -310,6 +320,33 @@ export class JabatStore {
     const { session, chainId, address } = this.#state;
     if (!session) throw new JabatError("invalid_argument", "Connect a wallet before signing in");
     await this.#signIn.signIn(session, `${chainId}:${address}`);
+  };
+
+  /**
+   * Sends several calls with as few approvals as the wallet allows, and returns the id that `activity`
+   * lists them under. With `isAtomic`, either all of them happen or none, and it rejects with the
+   * code 5760 if the wallet cannot promise that.
+   *
+   * A wallet that takes only one at a time gets the next when the last is confirmed, if the network
+   * has an RPC URL. If the user stops in between, the rest is not sent, and the status is `partial`.
+   */
+  readonly sendCalls = async (
+    calls: readonly Call[],
+    options: { readonly isAtomic?: boolean } = {},
+  ): Promise<string> => {
+    const { session, chainId, address } = this.#state;
+    if (!session) throw new JabatError("invalid_argument", "Connect a wallet before sending");
+    const network = this.networkOf(chainId);
+    const attempt = this.#attempt;
+    const id = await sendCalls(session, {
+      ...options,
+      chainId,
+      from: address,
+      calls,
+      ...(network.rpcUrl && { waitBetween: (hash: string) => waitUntilConfirmed(network, hash) }),
+    });
+    if (attempt === this.#attempt) this.#activity.combine(id, chainId, address, calls);
+    return id;
   };
 
   /** Signs out of your server, but stays connected to the wallet. */
@@ -469,10 +506,13 @@ export class JabatStore {
       return;
     }
     this.#pairing = null;
+    this.#extension = wallet && adopted;
     const session = new ObservedSession(adopted, (request) => {
-      const dismiss = passkeyWallet && this.#summonWallet();
+      // The wallet has already said what it can do, so it does not have to open for that.
+      const isQuestion = request.method === "wallet_getCapabilities";
+      const dismiss = passkeyWallet && !isQuestion && this.#summonWallet();
       return (result) => {
-        dismiss?.();
+        if (dismiss) dismiss();
         if (result === undefined || attempt !== this.#attempt) return;
         this.#activity.record(request, result, this.#state.address ?? "");
       };
@@ -518,6 +558,7 @@ export class JabatStore {
     this.#stopFollowing();
     this.#stopFollowing = () => {};
     this.#state.session?.close();
+    this.#extension = null;
     this.#signIn.release();
     this.#update(DISCONNECTED);
   }

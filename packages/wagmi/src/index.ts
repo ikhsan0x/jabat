@@ -5,6 +5,7 @@ import {
   createEthereumProvider,
   createPairing,
   type EthereumProvider,
+  type EthereumProviderOptions,
   JabatError,
   type Pairing,
   resumeAppSession,
@@ -15,7 +16,13 @@ import {
   createConnector,
   ProviderNotFoundError,
 } from "@wagmi/core";
-import { type Address, getAddress, SwitchChainError, UserRejectedRequestError } from "viem";
+import {
+  type Address,
+  createClient,
+  getAddress,
+  SwitchChainError,
+  UserRejectedRequestError,
+} from "viem";
 
 export interface JabatParameters {
   readonly relayUrl: string;
@@ -56,6 +63,14 @@ export function jabat(
     (config) => {
       const chains = config.chains.map(({ id }) => `eip155:${id}`);
 
+      /** wagmi asks the connector for the receipts of a batch, which the wallet does not have. */
+      const read: NonNullable<EthereumProviderOptions["read"]> = async (chainId, request) => {
+        const chain = config.chains.find(({ id }) => id === chainId);
+        const transport = config.transports?.[chainId];
+        if (!chain || !transport) throw new ChainNotConfiguredError();
+        return createClient({ chain, transport }).request(request as never);
+      };
+
       const adopt = (
         connector: Pick<
           ReturnType<CreateConnectorFn>,
@@ -65,7 +80,10 @@ export function jabat(
         chainId?: number,
       ): EthereumProvider => {
         session = adopted;
-        provider = createEthereumProvider(adopted, chainId === undefined ? {} : { chainId });
+        provider = createEthereumProvider(adopted, {
+          ...(chainId !== undefined && { chainId }),
+          ...(config.transports && { read }),
+        });
         provider.on("accountsChanged", (accounts) => connector.onAccountsChanged([...accounts]));
         provider.on("chainChanged", (id) => connector.onChainChanged(id));
         provider.on("disconnect", () => connector.onDisconnect());

@@ -57,11 +57,29 @@ export async function fetchOutcome(
     if (!status || status.confirmationStatus === "processed") return null;
     return status.err ? "failed" : "confirmed";
   }
-  const receipt = (await call(network, "eth_getTransactionReceipt", [hash])) as {
-    status: string;
-  } | null;
+  const receipt = await fetchReceipt(network, hash);
   if (!receipt) return null;
   return Number(receipt.status) === 1 ? "confirmed" : "failed";
+}
+
+/** Returns the receipt of a transaction on Ethereum, or `null` while there is none. */
+export async function fetchReceipt(
+  network: Network,
+  hash: string,
+): Promise<{ readonly status: string } | null> {
+  return (await call(network, "eth_getTransactionReceipt", [hash])) as { status: string } | null;
+}
+
+/** Resolves once a transaction is confirmed. Rejects if it failed, or if that takes too long. */
+export async function waitUntilConfirmed(network: Network, hash: string): Promise<void> {
+  const deadline = Date.now() + 5 * 60_000;
+  while (Date.now() < deadline) {
+    const outcome = await fetchOutcome(network, hash).catch(() => null);
+    if (outcome === "confirmed") return;
+    if (outcome === "failed") break;
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
+  throw new Error("The transaction was not confirmed");
 }
 
 /** Calls a contract without a transaction. Takes the data with `0x`, and returns it without. */

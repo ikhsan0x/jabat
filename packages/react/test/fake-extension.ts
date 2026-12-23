@@ -10,6 +10,8 @@ export class FakeExtension {
   readonly handlers: Map<string, Handler> = new Map();
   readonly calls: { method: string; params?: unknown }[] = [];
   refuses = false;
+  /** What it can do, or nothing if it does not know the question. */
+  capabilities: unknown = undefined;
   /** Answers all other requests. */
   answer: (method: string, params: unknown) => unknown = () => "signed";
 
@@ -32,6 +34,9 @@ export class FakeExtension {
         case "wallet_addEthereumChain":
           this.known.add(Number(param?.chainId));
           return null;
+        case "wallet_getCapabilities":
+          if (!this.capabilities) throw { code: 4200, message: "Unsupported" };
+          return this.capabilities;
         case "wallet_switchEthereumChain":
           if (this.refuses) throw { code: 4001, message: "User rejected" };
           if (!this.known.has(Number(param?.chainId))) throw { code: 4902, message: "Unknown" };

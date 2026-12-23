@@ -16,6 +16,7 @@ import {
 import { useBalance } from "../../react/src/use-balance.ts";
 import { applyStyles } from "./apply-styles.ts";
 
+export type { Call } from "@jabat/core";
 export type { Activity } from "../../react/src/activity.ts";
 export type { Network, NetworkConfig } from "../../react/src/networks/network.ts";
 export type { PasskeyWallet, PasskeyWalletPage } from "../../react/src/passkey-wallet.ts";
@@ -37,6 +38,7 @@ export interface Jabat
     | "openPasskeyWallet"
     | "signIn"
     | "signOut"
+    | "sendCalls"
   > {
   /** Returns the connection as it is now. The object is another one whenever something changed. */
   getState(): JabatState;
@@ -97,7 +99,7 @@ export function createJabat(config: JabatConfig): Jabat {
   });
 
   const { connect, cancel, disconnect, switchChain, selectAccount, openPasskeyWallet } = store;
-  const { signIn, signOut } = store;
+  const { signIn, signOut, sendCalls } = store;
   return {
     connect,
     cancel,
@@ -107,6 +109,7 @@ export function createJabat(config: JabatConfig): Jabat {
     openPasskeyWallet,
     signIn,
     signOut,
+    sendCalls,
     getState: store.getSnapshot,
     subscribe: (listener) => {
       const notify = (): void => listener(store.getSnapshot());
