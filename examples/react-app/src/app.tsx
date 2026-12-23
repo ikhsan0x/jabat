@@ -42,7 +42,10 @@ function App(): ReactElement {
   return (
     <main>
       <header>
-        <h1>Jabat demo</h1>
+        <h1>
+          <img src="/app.svg" alt="" width="32" height="32" />
+          Jabat demo
+        </h1>
         <ConnectButton />
       </header>
       {status === "connected" ? (
@@ -59,6 +62,10 @@ function App(): ReactElement {
           <a href="https://jabat.kevincode.space/docs/">Documentation</a> ·{" "}
           <a href="https://jabat.kevincode.space/vanilla/">Without React</a> ·{" "}
           <a href="https://github.com/ikhsan0x/jabat">Source code</a>
+        </span>
+        <span>
+          <a href="https://jabat.kevincode.space/terms">Terms of Service</a> ·{" "}
+          <a href="https://jabat.kevincode.space/privacy">Privacy Policy</a>
         </span>
         <span>Experimental and not audited. Do not use it with real funds.</span>
       </footer>

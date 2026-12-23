@@ -47,8 +47,8 @@ function Wallet(): ReactElement {
       {!proposal && !session && (
         <>
           <p>
-            A stand-in for a real wallet, for trying <a href="/">the Jabat demo</a>. Its key is a
-            throwaway that signs messages, but no transactions. For one that does, see the{" "}
+            A stand-in for a real wallet, for trying <a href="/demo.html">the Jabat demo</a>. Its
+            key is a throwaway that signs messages, but no transactions. For one that does, see the{" "}
             <a href="/passkey.html">fingerprint wallet</a>.
           </p>
           <OpenLink onOpen={(uri) => void open(uri)} />

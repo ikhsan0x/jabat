@@ -1,0 +1,327 @@
+@import "@fontsource-variable/plus-jakarta-sans/wght.css";
+
+/* What all pages have in common. Indigo stands for the app, and soga brown for the wallet. */
+:root {
+  --paper: light-dark(#ffffff, #101218);
+  --tint: light-dark(#f4f5f9, #171a21);
+  --ink: light-dark(#14161b, #f2f3f5);
+  --muted: light-dark(#5a6171, #a4aab8);
+  --line: light-dark(#dcdfe7, #2d323d);
+  --app: #4a5fd9;
+  --wallet: #cb7422;
+  /* The same two for text, which needs more contrast. */
+  --app-text: light-dark(#4156cf, #a3b0f7);
+  --wallet-text: light-dark(#97500f, #eaa967);
+  --night: #14161b;
+  --night-tint: #1f232c;
+  --night-line: #363c49;
+  --snow: #f2f3f5;
+  --snow-muted: #a9afbd;
+  --bar: 64px;
+  --side: clamp(20px, 4vw, 48px);
+  --glide: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  color-scheme: light dark;
+  scroll-padding-top: calc(var(--bar) + 16px);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    16px / 1.65 "Plus Jakarta Sans Variable",
+    system-ui,
+    sans-serif;
+  overflow-wrap: break-word;
+}
+
+a {
+  color: var(--app-text);
+  text-underline-offset: 3px;
+}
+
+:focus-visible {
+  border-radius: 6px;
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+code,
+pre {
+  font-family: ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+}
+
+svg {
+  display: block;
+}
+
+svg .app {
+  fill: var(--app);
+}
+
+svg .wallet {
+  fill: var(--wallet);
+}
+
+.skip {
+  position: absolute;
+  z-index: 4;
+  top: 12px;
+  left: -9999px;
+  padding: 8px 14px;
+  background: var(--paper);
+}
+
+.skip:focus {
+  left: 12px;
+}
+
+/* Header */
+
+.top {
+  display: flex;
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: var(--bar);
+  padding: 0 var(--side);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  outline: none;
+}
+
+.top a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.top .brand .logo {
+  /* The hook of the j hangs below the line, so this is what makes it look centered. */
+  margin-top: 5px;
+}
+
+.logo {
+  height: 28px;
+}
+
+.top nav {
+  display: flex;
+  gap: clamp(2px, 1.5vw, 12px);
+  margin-right: -10px;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.top nav a {
+  padding: 9px 10px;
+  border-radius: 10px;
+}
+
+.top nav a[aria-current] {
+  color: var(--app-text);
+}
+
+/* Footer */
+
+.bottom {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 36px 24px;
+  padding: 56px var(--side) 104px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+
+.bottom .about {
+  grid-column: 1 / -1;
+}
+
+.bottom .about p {
+  max-width: 280px;
+  margin: 18px 0 0;
+  color: var(--muted);
+}
+
+.bottom h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.bottom ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bottom li a {
+  display: inline-block;
+  padding: 4px 0;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+/* The way back up. The ring shows how much of the page has been read. */
+
+.to-top {
+  display: block;
+  position: fixed;
+  z-index: 2;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 14%);
+}
+
+.to-top:focus-visible {
+  border-radius: 50%;
+}
+
+/* Without the script nothing would bring it back, so it stays in view then. */
+@media (scripting: enabled) {
+  .to-top[data-hidden] {
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.to-top span {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.to-top svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+}
+
+.to-top circle {
+  stroke-width: 3;
+}
+
+.to-top .track {
+  stroke: var(--line);
+}
+
+.to-top .read {
+  stroke: var(--app);
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - var(--read, 1));
+  stroke-linecap: butt;
+  transform: rotate(-90deg);
+  transform-origin: center;
+}
+
+.top nav a:hover {
+  background: var(--tint);
+}
+
+.bottom li a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.to-top:hover path {
+  transform: translateY(-2px);
+}
+
+/* Code */
+
+.hljs-comment {
+  color: light-dark(#667085, #98a1b3);
+}
+
+.hljs-keyword,
+.hljs-built_in,
+.hljs-literal {
+  color: light-dark(#8a3ffc, #c4a1ff);
+}
+
+.hljs-string,
+.hljs-attr {
+  color: light-dark(#97500f, #eaa967);
+}
+
+.hljs-number,
+.hljs-title,
+.hljs-tag .hljs-name {
+  color: light-dark(#4156cf, #a3b0f7);
+}
+
+@media (max-width: 380px) {
+  .top .logo {
+    height: 24px;
+  }
+
+  .top nav {
+    margin-right: -7px;
+    font-size: 14px;
+  }
+
+  .top nav a {
+    padding-inline: 7px;
+  }
+}
+
+@media (min-width: 760px) {
+  .bottom {
+    grid-template-columns: 1.6fr repeat(3, 1fr);
+    padding-block: 72px;
+  }
+
+  .bottom .about {
+    grid-column: auto;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  .to-top {
+    transition:
+      opacity 0.25s,
+      transform 0.25s var(--glide),
+      visibility 0.25s;
+  }
+
+  .to-top path {
+    transition: transform 0.2s var(--glide);
+  }
+}
+
+@media print {
+  .top,
+  .to-top,
+  .bottom {
+    display: none;
+  }
+}

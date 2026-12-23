@@ -31,7 +31,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: "packages",
-          include: ["{packages,examples}/*/test/**/*.test.{ts,tsx}"],
+          include: ["{packages,examples}/*/test/**/*.test.{ts,tsx}", "website/test/*.test.ts"],
           exclude: ["packages/vanilla/**"],
         },
       },

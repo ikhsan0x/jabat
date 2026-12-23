@@ -1,0 +1,188 @@
+    <main id="content">
+      <section class="hero">
+        <div class="hero-text">
+          <h1>The handshake between apps and wallets</h1>
+          <p>
+            Jabat is an open protocol and SDK for connecting crypto wallets to apps. What they tell each other is
+            encrypted from end to end, so the relay that carries it cannot read a word.
+          </p>
+          <div class="actions">
+            <a class="button" href="/demo">Try the demo</a>
+            <a class="button quiet" href="/docs/">Read the docs</a>
+          </div>
+          <div class="install">
+            <code>npm install @jabat/react</code>
+            <button type="button" data-copy="npm install @jabat/react" hidden>Copy</button>
+          </div>
+        </div>
+        {{clasp}}
+      </section>
+
+      <section class="flow" id="how">
+        <div class="flow-inner">
+          <h2>From a code to a connection</h2>
+          <div class="flow-stage">{{stage}}</div>
+          <ol class="flow-steps">
+            <li data-step="1">
+              <h3>The app shows a code</h3>
+              <p>
+                It holds a secret that is made for this one connection. The app leaves a sealed proposal at the
+                relay, and waits.
+              </p>
+            </li>
+            <li data-step="2">
+              <h3>The wallet picks it up</h3>
+              <p>
+                Users scan the code, or tap it if they are on the same phone. They see who is asking, and decide.
+                Nothing is shared before that.
+              </p>
+            </li>
+            <li data-step="3">
+              <h3>Both agree on new keys</h3>
+              <p>
+                App and wallet work out a key that was never sent. The code is useless from then on, and the
+                connection lasts for up to seven days, through reloads and lost signal.
+              </p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="sealed" data-scene>
+        <div class="sealed-inner">
+          <h2 class="rise">What the relay gets to see</h2>
+          <p class="lead rise">
+            Type something. Your browser seals it with the code of the SDK, and only the other side can open it.
+          </p>
+          <div class="lane">
+            <div class="side app">
+              <label for="message">The app sends</label>
+              <input id="message" value="{{message}}" maxlength="60" autocomplete="off" spellcheck="false" />
+            </div>
+            <div class="wire" aria-hidden="true"></div>
+            <div class="side relay">
+              <h3>The relay sees</h3>
+              <p class="cipher">{{cipher}}</p>
+            </div>
+            <div class="wire" aria-hidden="true"></div>
+            <div class="side wallet">
+              <h3>The wallet reads</h3>
+              <output for="message">{{message}}</output>
+            </div>
+          </div>
+          <p class="note">
+            XChaCha20-Poly1305, with keys from an X25519 exchange. The first part is random for every message, so the
+            same words never look the same twice. <a href="/docs/protocol#encryption">Read the protocol</a>
+          </p>
+        </div>
+      </section>
+
+      <section class="ways">
+        <h2 class="rise">However your users arrive</h2>
+        <ul>
+          <li data-scene>
+            {{way-scan}}
+            <h3>Scan a code</h3>
+            <p>From any computer, with a phone wallet that supports Jabat.</p>
+          </li>
+          <li data-scene>
+            {{way-extension}}
+            <h3>Use an extension</h3>
+            <p>MetaMask, Rabby, Phantom and all others that are installed, on Ethereum and Solana.</p>
+          </li>
+          <li data-scene>
+            {{way-fingerprint}}
+            <h3>Touch the sensor</h3>
+            <p>A wallet that opens with a fingerprint, right in the browser. There is nothing to install.</p>
+          </li>
+          <li data-scene>
+            {{way-phone}}
+            <h3>Stay on the phone</h3>
+            <p>One tap opens the wallet. The app goes on where it was when the user comes back.</p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="account">
+        <div class="account-text">
+          <h2 class="rise">The window after the connection</h2>
+          <p class="lead rise">
+            The connect button turns into an account window. You do not have to build one.
+          </p>
+          <dl>
+            <div class="rise">
+              <dt>Balances and tokens</dt>
+              <dd>Read straight from the network, with the value of well-known ones in dollars.</dd>
+            </div>
+            <div class="rise">
+              <dt>Sending</dt>
+              <dd>Common mistakes in an address or an amount are caught before the wallet opens.</dd>
+            </div>
+            <div class="rise">
+              <dt>Several steps, one approval</dt>
+              <dd>Such as an approval and a swap, with wallets that support it.</dd>
+            </div>
+            <div class="rise">
+              <dt>Signing in</dt>
+              <dd>Your own server learns whose account it is. Wallets that support it do that while connecting.</dd>
+            </div>
+          </dl>
+        </div>
+        {{window}}
+      </section>
+
+      <section class="code" data-scene>
+        <h2 class="rise">A button in a few lines</h2>
+        <p class="lead rise">The same button and the same windows, whatever your app is made with.</p>
+        <div class="tabs">{{code}}</div>
+      </section>
+
+      <section class="own" data-scene>
+        <div class="own-text">
+          <h2>Run your own relay</h2>
+          <p class="lead">
+            The relay is one small process. It holds a sealed message until the other side picks it up, for 24 hours at
+            most, and writes no logs about its clients.
+          </p>
+          <p><a href="/docs/relay">How to run a relay</a></p>
+        </div>
+        <div class="own-stage">
+          {{hub}}
+          <pre class="terminal"><code><span class="command">npx @jabat/relay</span>
+<span class="answer">Jabat relay listening on ws://127.0.0.1:8787</span></code></pre>
+        </div>
+      </section>
+
+      <section class="status">
+        <h2 class="rise">Where it stands</h2>
+        <p class="lead rise">Jabat is new. Here is what you can rely on, and what you cannot.</p>
+        <div class="columns-2">
+          <div data-scene>
+            <h3>Works today</h3>
+            <ul class="checks">
+              <li>{{check}}Real transactions on the Sepolia test network, up to several with one approval</li>
+              <li>{{check}}React 18 and 19, wagmi, and pages without any framework</li>
+              <li>{{check}}A written protocol, with test vectors for other languages</li>
+              <li>{{check}}Packages on npm that prove which commit they were built from</li>
+            </ul>
+          </div>
+          <div data-scene>
+            <h3>Not there yet</h3>
+            <ul class="checks open">
+              <li>{{ring}}An independent security audit, so do not use Jabat with real funds</li>
+              <li>{{ring}}A stable version, so the protocol can still change</li>
+              <li>{{ring}}Sending on Solana from the account window</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="closing" data-scene>
+        {{mark}}
+        <h2>Ready to shake hands?</h2>
+        <div class="actions">
+          <a class="button" href="/demo">Try the demo</a>
+          <a class="button quiet" href="/docs/">Read the docs</a>
+        </div>
+      </section>
+    </main>

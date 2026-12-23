@@ -1,86 +1,6 @@
 :root {
-  --surface: light-dark(#ffffff, #14161b);
-  --tint: light-dark(#f5f6f8, #1d2026);
-  --text: light-dark(#14161b, #e9ebef);
-  --muted: light-dark(#5d6473, #a4aab8);
-  --border: light-dark(#dfe2e8, #343944);
-  --link: light-dark(#1f6f54, #7fd1b0);
   --note: light-dark(#fff6e0, #33290f);
   --note-border: light-dark(#e3b341, #8a6a1c);
-
-  color-scheme: light dark;
-  scroll-padding-top: 76px;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  background: var(--surface);
-  color: var(--text);
-  font:
-    16px / 1.65 system-ui,
-    sans-serif;
-}
-
-a {
-  color: var(--link);
-  text-underline-offset: 3px;
-}
-
-:focus-visible {
-  border-radius: 4px;
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
-}
-
-h1,
-h2,
-h3 {
-  line-height: 1.25;
-  text-wrap: balance;
-}
-
-.skip {
-  position: absolute;
-  z-index: 2;
-  top: 12px;
-  left: -9999px;
-  padding: 8px 14px;
-  background: var(--surface);
-}
-
-.skip:focus {
-  left: 12px;
-}
-
-header {
-  display: flex;
-  position: sticky;
-  z-index: 1;
-  top: 0;
-  align-items: center;
-  gap: 24px;
-  height: 60px;
-  padding: 0 24px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-}
-
-header a {
-  color: var(--text);
-  text-decoration: none;
-}
-
-header .brand {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 10px;
-  font-size: 18px;
-  font-weight: 650;
 }
 
 .columns {
@@ -91,25 +11,25 @@ header .brand {
   padding: 0 24px;
 }
 
-nav h2 {
+.documents h2 {
   margin: 24px 0 6px;
   color: var(--muted);
   font-size: 14px;
   font-weight: 500;
 }
 
-nav ul {
+.documents ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-nav li a {
+.documents li a {
   display: block;
   margin-left: -12px;
   padding: 6px 12px;
   border-radius: 8px;
-  color: var(--text);
+  color: var(--ink);
   line-height: 1.4;
   text-decoration: none;
 }
@@ -119,16 +39,16 @@ main :is(h2, h3) a {
   text-decoration: none;
 }
 
-nav a[aria-current="page"] {
+.documents a[aria-current="page"] {
   background: var(--tint);
   font-weight: 600;
 }
 
-.sidebar nav,
+.sidebar .documents,
 .outline {
   position: sticky;
-  top: 60px;
-  max-height: calc(100vh - 60px);
+  top: var(--bar);
+  max-height: calc(100vh - var(--bar));
   padding: 8px 0 24px 12px;
   overflow-y: auto;
 }
@@ -173,19 +93,15 @@ code {
   padding: 2px 5px;
   border-radius: 5px;
   background: var(--tint);
-  font:
-    0.875em / 1.6 ui-monospace,
-    "Cascadia Code",
-    Menlo,
-    Consolas,
-    monospace;
+  font-size: 0.875em;
+  line-height: 1.6;
   overflow-wrap: anywhere;
 }
 
 pre {
   margin: 16px 0;
   padding: 16px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--tint);
   overflow-x: auto;
@@ -211,7 +127,7 @@ table {
 th,
 td {
   padding: 10px 12px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line);
   text-align: left;
   vertical-align: top;
 }
@@ -240,42 +156,17 @@ td code {
 .edit {
   margin-top: 56px;
   padding-top: 16px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
   font-size: 14px;
 }
 
-header a:hover {
-  text-decoration: underline;
-}
-
-nav li a:hover {
+.documents li a:hover {
   background: var(--tint);
 }
 
 main :is(h2, h3) a:hover::after {
   color: var(--muted);
   content: " #";
-}
-
-.hljs-comment {
-  color: light-dark(#667085, #98a1b3);
-}
-
-.hljs-keyword,
-.hljs-built_in,
-.hljs-literal {
-  color: light-dark(#8a3ffc, #c4a1ff);
-}
-
-.hljs-string,
-.hljs-attr {
-  color: light-dark(#1f6f54, #7fd1b0);
-}
-
-.hljs-number,
-.hljs-title,
-.hljs-tag .hljs-name {
-  color: light-dark(#0b5cad, #8cc4ff);
 }
 
 @media (max-width: 1160px) {
@@ -298,14 +189,10 @@ main :is(h2, h3) a:hover::after {
     display: none;
   }
 
-  header {
-    padding: 0 20px;
-  }
-
   .menu {
     display: block;
     padding: 0 20px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
   }
 
   .menu summary {
@@ -314,11 +201,11 @@ main :is(h2, h3) a:hover::after {
     cursor: pointer;
   }
 
-  .menu nav {
+  .menu .documents {
     padding: 0 12px 16px;
   }
 
-  .menu nav h2:first-child {
+  .menu .documents h2:first-child {
     margin-top: 4px;
   }
 
@@ -329,4 +216,12 @@ main :is(h2, h3) a:hover::after {
   h1 {
     font-size: 28px;
   }
+}
+
+/* Pages that stand on their own */
+
+.plain {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 48px 20px 80px;
 }

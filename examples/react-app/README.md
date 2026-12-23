@@ -1,6 +1,6 @@
 # Example app and demo wallet
 
-- `index.html` is an app that connects a wallet with `@jabat/react` and asks it to sign a message.
+- `demo.html` is an app that connects a wallet with `@jabat/react` and asks it to sign a message.
 - `server.ts` is the server of that app. It checks that visitors own the account that they sign in with.
 - `wallet.html` is a stand-in for a wallet, built with `@jabat/core`. Its key is a throwaway,
   which signs messages but no transactions.
@@ -10,7 +10,7 @@
 `pnpm demo`, from the root of the repository, starts all of them together with a local relay. It also serves
 [the page without a framework](../vanilla).
 
-A hosted copy runs at [jabat.kevincode.space](https://jabat.kevincode.space), with the relay at
+A hosted copy runs at [jabat.kevincode.space/demo](https://jabat.kevincode.space/demo), with the relay at
 `wss://jabat-relay.kevincode.space`. Both are for trying Jabat, and can change or go away at any time. Run
 your own relay for anything else.
 

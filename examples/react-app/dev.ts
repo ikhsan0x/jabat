@@ -9,12 +9,12 @@ import { createServer } from "./server.ts";
 const relay = await startRelay({ port: 8787 });
 const server = await createViteServer({
   root: import.meta.dirname,
-  plugins: [plainPage(), signInServer()],
+  plugins: [startPage(), plainPage(), signInServer()],
 });
 await server.listen();
 
 const url = server.resolvedUrls?.local[0] ?? "";
-console.log(`App:         ${url}`);
+console.log(`App:         ${url}demo.html`);
 console.log(`Demo wallet: ${url}wallet.html`);
 console.log(`Fingerprint: ${url}passkey.html`);
 console.log(`Plain page:  ${url}vanilla/`);
@@ -25,6 +25,20 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     await Promise.all([server.close(), relay.close()]);
     process.exit(0);
   });
+}
+
+/** Leads to the app, because the front page is a part of the website and not of this example. */
+function startPage(): Plugin {
+  return {
+    name: "start-page",
+    configureServer: ({ middlewares }) => {
+      middlewares.use((request, response, next) => {
+        if (request.url !== "/") return next();
+        response.writeHead(302, { Location: "/demo.html" });
+        response.end();
+      });
+    },
+  };
 }
 
 /** Serves the example without a framework as it is, together with the file that its script tag loads. */

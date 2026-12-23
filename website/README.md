@@ -1,9 +1,17 @@
 # Website
 
-The example app and the documentation, at [jabat.kevincode.space](https://jabat.kevincode.space).
+The front page, the documentation and the example app, at [jabat.kevincode.space](https://jabat.kevincode.space).
 
-The documentation is made from the Markdown files of the repository, so edit those. To add a page, list its
-file in `pages.ts`. The build fails if a link leads nowhere.
+| Part                                     | Made from                                                             |
+| ---------------------------------------- | --------------------------------------------------------------------- |
+| Front page                               | `src/landing.html`, with drawings and examples from `landing.ts`      |
+| `/docs/`                                 | The Markdown files of the repository, as listed in `pages.ts`         |
+| `/terms` and `/privacy`                  | [terms.md](terms.md) and [privacy.md](privacy.md)                     |
+| `/demo`, `/wallet` and `/passkey`        | [The example app](../examples/react-app)                              |
+| `/vanilla/`                              | [The example without a framework](../examples/vanilla)                |
+| The logo                                 | `brand.ts`, see [brand](../brand)                                     |
+
+The examples on the front page come from the documentation, so edit them there. The build fails if a link leads nowhere.
 
 ```bash
 pnpm website
@@ -11,6 +19,15 @@ pnpm website
 
 This writes everything to `website/dist`. All of it is static files, except for signing in to the demo. The
 script in `worker.ts` does that, and keeps nothing but cookies.
+
+**When you change what happens to data, change [privacy.md](privacy.md) too.** This goes for the relay, the demo and the
+hosts that the pages may talk to.
+
+## Movement
+
+The style sheet describes how every drawing ends. Animations only lead up to that, so nothing is missing without the script,
+in older browsers, or for users who want less motion. `src/landing.ts` starts them when they come into view, and all of
+them come to an end. The security policy allows no `style` attributes, so set what depends on data from the script.
 
 ## Deployment
 

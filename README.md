@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/logo-dark.svg">
+  <img alt="Jabat" src="brand/logo-light.svg" width="220">
+</picture>
+
 # Jabat
 
 An open protocol and SDK for connecting crypto wallets to apps.
@@ -9,7 +14,7 @@ other directly, and whoever carries the messages cannot read them.
 > Jabat is experimental. The protocol may still change, and nobody has audited it. Do not use it
 > to protect real funds yet.
 
-**[Documentation](https://jabat.kevincode.space/docs/)** · **[Demo](https://jabat.kevincode.space)**
+**[Documentation](https://jabat.kevincode.space/docs/)** · **[Demo](https://jabat.kevincode.space/demo)**
 
 ## What it does
 
@@ -59,7 +64,7 @@ npx @jabat/relay
 
 ## Try the demo
 
-Online at **[jabat.kevincode.space](https://jabat.kevincode.space)**, with your fingerprint, a phone or a
+Online at **[jabat.kevincode.space/demo](https://jabat.kevincode.space/demo)**, with your fingerprint, a phone or a
 browser extension. Or run it yourself. You need Node.js 22.18 or later and [pnpm](https://pnpm.io).
 
 ```bash

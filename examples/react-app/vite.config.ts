@@ -5,7 +5,7 @@ const config: UserConfig = defineConfig({
   plugins: [react()],
   build: {
     rolldownOptions: {
-      input: ["index.html", "wallet.html", "passkey.html"],
+      input: ["demo.html", "wallet.html", "passkey.html"],
     },
   },
 });

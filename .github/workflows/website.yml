@@ -1,12 +1,13 @@
 name: Website
 
-# Publishes the demo and the documentation. Needs the secrets CLOUDFLARE_API_TOKEN and
+# Publishes the front page, the documentation and the demo. Needs the secrets CLOUDFLARE_API_TOKEN and
 # CLOUDFLARE_ACCOUNT_ID, and does nothing without them. See website/README.md.
 on:
   push:
     branches: [main]
     paths:
       - "**/*.md"
+      - "brand/**"
       - "examples/react-app/**"
       - "packages/core/**"
       - "packages/passkey/**"

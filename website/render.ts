@@ -7,9 +7,8 @@ import json from "highlight.js/lib/languages/json";
 import typescript from "highlight.js/lib/languages/typescript";
 import xml from "highlight.js/lib/languages/xml";
 import { Marked, type Token } from "marked";
+import { escapeHtml, REPOSITORY, renderDocument } from "./layout.ts";
 import { type Page, pages, sections } from "./pages.ts";
-
-const REPOSITORY = "https://github.com/ikhsan0x/jabat";
 
 hljs.registerLanguage("bash", bash);
 hljs.registerLanguage("css", css);
@@ -25,12 +24,11 @@ interface Heading {
   readonly text: string;
 }
 
-const escapeHtml = (text: string): string =>
-  text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+/** Colors code, or returns it as it is if the language is not known. */
+export const highlight = (code: string, language: string | undefined): string =>
+  language && hljs.getLanguage(language)
+    ? hljs.highlight(code, { language }).value
+    : escapeHtml(code);
 
 /** Returns the text of a token without its formatting. */
 function plainText(tokens: readonly Token[]): string {
@@ -81,61 +79,67 @@ export class Renderer {
     }
   }
 
+  /** Returns a page of the documentation. */
   render(page: Page): string {
     const headings = this.#headings.get(page.source) ?? [];
-    const content = this.#renderContent(page.source);
-    const title = page.slug === "" ? "Jabat documentation" : `${page.title} · Jabat`;
     const outline = headings.filter(({ depth }) => depth === 2);
-    return `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Documentation of Jabat, an open protocol for connecting crypto wallets to apps." />
-    <link rel="icon" href="/app.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/docs/style.css" />
-    <title>${escapeHtml(title)}</title>
-  </head>
-  <body>
-    <a class="skip" href="#content">Skip to the content</a>
-    <header>
-      <a class="brand" href="/docs/"><img src="/app.svg" alt="" width="28" height="28" />Jabat</a>
-      <a href="/">Demo</a>
-      <a href="${REPOSITORY}">GitHub</a>
-    </header>
-    <details class="menu">
+    return renderDocument({
+      path: page.path,
+      title: page.path === "/docs/" ? "Jabat documentation" : `${page.title} · Jabat`,
+      description:
+        "Documentation of Jabat, an open protocol for connecting crypto wallets to apps.",
+      style: "docs",
+      script: "site",
+      body: `    <details class="menu">
       <summary>${escapeHtml(page.title)}</summary>
       ${this.#navigation(page)}
     </details>
     <div class="columns">
       <div class="sidebar">${this.#navigation(page)}</div>
       <main id="content">
-${content}
-        <p class="edit"><a href="${REPOSITORY}/edit/main/${page.source}">Improve this page</a></p>
+${this.#renderContent(page.source)}
+        ${this.#editLink(page)}
       </main>
       ${outline.length > 1 ? this.#outline(outline) : ""}
-    </div>
-  </body>
-</html>
-`;
+    </div>`,
+    });
+  }
+
+  /** Returns a page that stands on its own. */
+  renderPlain(page: Page): string {
+    return renderDocument({
+      path: page.path,
+      title: `${page.title} · Jabat`,
+      description: page.description ?? "",
+      style: "docs",
+      script: "site",
+      body: `    <main id="content" class="plain">
+${this.#renderContent(page.source)}
+        ${this.#editLink(page)}
+    </main>`,
+    });
+  }
+
+  #editLink(page: Page): string {
+    return `<p class="edit"><a href="${REPOSITORY}/edit/main/${page.source}">Improve this page</a></p>`;
   }
 
   #navigation(current: Page): string {
     const groups = sections.map(({ title, pages }) => {
       const items = pages.map((page) => {
         const marker = page === current ? ' aria-current="page"' : "";
-        return `<li><a href="/docs/${page.slug}"${marker}>${escapeHtml(page.title)}</a></li>`;
+        return `<li><a href="${page.path}"${marker}>${escapeHtml(page.title)}</a></li>`;
       });
       return `<h2>${title}</h2><ul>${items.join("")}</ul>`;
     });
-    return `<nav aria-label="Documentation">${groups.join("")}</nav>`;
+    return `<nav class="documents" aria-label="Documentation">${groups.join("")}</nav>`;
   }
 
   #outline(headings: readonly Heading[]): string {
     const items = headings.map(
       ({ id, text }) => `<li><a href="#${id}">${escapeHtml(text)}</a></li>`,
     );
-    return `<nav class="outline" aria-label="On this page"><h2>On this page</h2><ul>${items.join("")}</ul></nav>`;
+    return `<nav class="documents outline" aria-label="On this page"><h2>On this page</h2><ul>${items.join("")}</ul></nav>`;
   }
 
   #renderContent(source: string): string {
@@ -153,13 +157,11 @@ ${content}
           return `<a href="${escapeHtml(resolveLink(href))}">${this.parser.parseInline(tokens)}</a>`;
         },
         code({ text, lang }) {
-          const html =
-            lang && hljs.getLanguage(lang)
-              ? hljs.highlight(text, { language: lang }).value
-              : escapeHtml(text);
           // Wide code scrolls, which has to work with the keyboard too.
-          return `<pre tabindex="0"><code>${html}</code></pre>\n`;
+          return `<pre tabindex="0"><code>${highlight(text, lang)}</code></pre>\n`;
         },
+        // The logo is in the header of every page.
+        html: ({ text }) => (text.startsWith("<picture>") ? "" : text),
         blockquote({ tokens, text }) {
           const kind = /^\[!(\w+)\]\n?/.exec(text)?.[1];
           const html = this.parser.parse(tokens);
@@ -169,7 +171,13 @@ ${content}
         },
         table(token) {
           const cells = (row: typeof token.header, tag: string): string =>
-            row.map(({ tokens }) => `<${tag}>${this.parser.parseInline(tokens)}</${tag}>`).join("");
+            row
+              .map(({ text, tokens }) => {
+                // A heading without text would only confuse screen readers.
+                const name = text === "" ? "td" : tag;
+                return `<${name}>${this.parser.parseInline(tokens)}</${name}>`;
+              })
+              .join("");
           const rows = token.rows.map((row) => `<tr>${cells(row, "td")}</tr>`).join("");
           return `<div class="table" tabindex="0"><table><thead><tr>${cells(token.header, "th")}</tr></thead><tbody>${rows}</tbody></table></div>\n`;
         },
@@ -200,6 +208,6 @@ ${content}
     if (hash && !this.#headings.get(page.source)?.some(({ id }) => id === hash)) {
       throw new Error(`${source} links to ${href}, but there is no such heading`);
     }
-    return `${page.source === source ? "" : `/docs/${page.slug}`}${hash ? `#${hash}` : ""}` || "#";
+    return `${page.source === source ? "" : page.path}${hash ? `#${hash}` : ""}` || "#";
   }
 }

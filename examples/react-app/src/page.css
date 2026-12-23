@@ -36,6 +36,9 @@ p {
 }
 
 h1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   font-size: 22px;
 }
 

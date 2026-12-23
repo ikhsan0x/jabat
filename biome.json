@@ -19,6 +19,16 @@
   },
   "overrides": [
     {
+      "includes": ["website/src/*.css"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noDescendingSpecificity": "off"
+          }
+        }
+      }
+    },
+    {
       "includes": ["**/networks/icons/*.svg", "**/tokens/icons/*.svg"],
       "linter": {
         "rules": {

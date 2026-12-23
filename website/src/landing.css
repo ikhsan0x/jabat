@@ -1,0 +1,1687 @@
+:root {
+  --wide: 1200px;
+}
+
+main > section {
+  padding: clamp(72px, 10vw, 136px) var(--side);
+}
+
+h1,
+h2 {
+  letter-spacing: -0.03em;
+}
+
+h2 {
+  max-width: 17ch;
+  margin: 0;
+  font-size: clamp(2rem, 4.4vw, 3.25rem);
+  font-weight: 700;
+  line-height: 1.08;
+}
+
+h3 {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+p {
+  margin: 0;
+}
+
+.lead {
+  max-width: 44ch;
+  margin-top: 20px;
+  color: var(--muted);
+  font-size: 1.125rem;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  padding: 0 24px;
+  border: 1.5px solid var(--ink);
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.button.quiet {
+  background: transparent;
+  color: inherit;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* The parts of the logo that all drawings are made of */
+
+svg text {
+  fill: currentColor;
+  font-size: 15px;
+  text-anchor: middle;
+}
+
+svg .name {
+  font-weight: 700;
+}
+
+svg .line {
+  fill: none;
+  stroke: var(--line);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 5;
+}
+
+svg .line.faint {
+  stroke-width: 2;
+}
+
+svg .line.app {
+  fill: none;
+  stroke: var(--app);
+}
+
+svg .line.wallet {
+  fill: none;
+  stroke: var(--wallet);
+}
+
+svg .card {
+  fill: var(--paper);
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+/* Opening */
+
+.hero {
+  display: grid;
+  align-items: center;
+  gap: 48px;
+  max-width: calc(var(--wide) + 2 * var(--side));
+  margin: 0 auto;
+}
+
+main > .hero {
+  padding-block: clamp(40px, 6vw, 88px);
+}
+
+h1 {
+  max-width: 12ch;
+  margin: 0;
+  font-size: clamp(2.6rem, 6.4vw, 4.9rem);
+  font-weight: 750;
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+}
+
+.hero-text > p {
+  max-width: 46ch;
+  margin: 26px 0 32px;
+  color: var(--muted);
+  font-size: 1.125rem;
+}
+
+.install {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 44px;
+  margin-top: 28px;
+  padding: 4px 6px 4px 16px;
+  border-radius: 12px;
+  background: var(--tint);
+  font-size: 15px;
+}
+
+.install code {
+  padding-right: 10px;
+}
+
+.install button {
+  min-width: 74px;
+  min-height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--paper);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.clasp {
+  justify-self: center;
+  width: min(100%, 520px);
+}
+
+.clasp .grid {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 0.03;
+}
+
+.clasp .circles {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 4;
+  opacity: 0.4;
+}
+
+.clasp .passing {
+  fill: none;
+  opacity: 0;
+}
+
+/* How it works: the drawing stays in view while the steps go by */
+
+.flow {
+  background: var(--tint);
+}
+
+.flow-inner {
+  max-width: var(--wide);
+  margin: 0 auto;
+}
+
+.flow-stage {
+  position: sticky;
+  z-index: 1;
+  top: var(--bar);
+  margin: 24px calc(-1 * var(--side)) 0;
+  padding: 12px var(--side);
+  background: var(--tint);
+}
+
+.stage {
+  width: 100%;
+  max-width: 480px;
+  max-height: 46vh;
+  margin: 0 auto;
+}
+
+.flow-steps {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flow-steps li {
+  padding: 22vh 0;
+}
+
+.flow-steps li:last-child {
+  padding-bottom: 6vh;
+}
+
+.flow-steps h3 {
+  font-size: 1.5rem;
+}
+
+.flow-steps:has([data-current]) li:not([data-current]) h3 {
+  color: var(--muted);
+}
+
+.flow-steps p {
+  max-width: 42ch;
+  color: var(--muted);
+}
+
+.stage .frame {
+  fill: var(--paper);
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.stage .link {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 4;
+}
+
+.stage .small {
+  fill: var(--muted);
+  font-weight: 600;
+}
+
+.stage .frame ~ .name:not(.ask *) {
+  text-anchor: start;
+}
+
+.stage .relay {
+  fill: var(--night);
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.stage .letter {
+  fill: var(--snow);
+  stroke: var(--night);
+  stroke-width: 1.5;
+}
+
+.stage .notch {
+  stroke: var(--line);
+  stroke-linecap: round;
+  stroke-width: 5;
+}
+
+.stage .qr rect {
+  fill: #ffffff;
+}
+
+.stage .qr path {
+  fill: #14161b;
+}
+
+.stage .approve {
+  fill: var(--ink);
+}
+
+.stage .approve-text {
+  fill: var(--paper);
+  font-weight: 700;
+}
+
+.stage .done circle {
+  fill: var(--app);
+}
+
+.stage .done.there circle {
+  fill: var(--wallet);
+}
+
+.stage .done path {
+  fill: none;
+  stroke: #ffffff;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 4;
+}
+
+.stage .done text {
+  font-weight: 700;
+}
+
+.stage :is(.sent, .back) {
+  fill: none;
+  stroke: var(--app);
+  stroke-dasharray: 1 30;
+  stroke-dashoffset: 2;
+  stroke-linecap: round;
+  stroke-width: 9;
+  opacity: 0;
+}
+
+.stage .back {
+  stroke: var(--wallet);
+}
+
+/* Without the script, the drawing shows how it ends. */
+.stage :is(.qr, .letter, .idle, .ask),
+.flow-stage:is([data-step="1"], [data-step="2"]) .done {
+  opacity: 0;
+}
+
+.flow-stage[data-step="1"] :is(.qr, .letter, .idle),
+.flow-stage[data-step="2"] :is(.qr, .ask) {
+  opacity: 1;
+}
+
+.flow-stage[data-step="1"] .hands .wallet {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+.flow-stage[data-step="2"] .hands .wallet {
+  transform: translateY(-3px);
+}
+
+.flow-stage[data-step="2"] .hands .app {
+  transform: translateY(1px);
+}
+
+/* What the relay sees. Dark in any theme. */
+
+.sealed,
+.own {
+  background: var(--night);
+  color: var(--snow);
+}
+
+.sealed :focus-visible,
+.own :focus-visible {
+  outline-color: var(--snow);
+}
+
+.sealed .lead,
+.own .lead {
+  color: var(--snow-muted);
+}
+
+.sealed a,
+.own a {
+  color: #a3b0f7;
+}
+
+.sealed-inner {
+  max-width: var(--wide);
+  margin: 0 auto;
+}
+
+.lane {
+  display: grid;
+  margin: 52px 0 32px;
+}
+
+.side {
+  align-content: center;
+  min-width: 0;
+  padding: 22px;
+  border: 2px solid var(--night-line);
+  border-radius: 18px;
+}
+
+.side.app {
+  border-color: var(--app);
+}
+
+.side.wallet {
+  border-color: var(--wallet);
+}
+
+.side.relay {
+  background: var(--night-tint);
+}
+
+.side :is(label, h3) {
+  display: block;
+  margin: 0 0 12px;
+  color: var(--snow-muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.side input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1.5px solid var(--night-line);
+  border-radius: 10px;
+  background: var(--night-tint);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+}
+
+.side output {
+  display: block;
+  min-height: 3.3em;
+  padding-top: 11px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.cipher {
+  min-height: 8.5em;
+  font:
+    14px / 1.7 ui-monospace,
+    "Cascadia Code",
+    Menlo,
+    Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+}
+
+.cipher span {
+  color: var(--snow-muted);
+}
+
+.lane .wire {
+  position: relative;
+  justify-self: center;
+  width: 3px;
+  height: 40px;
+  background: var(--night-line);
+}
+
+.lane .wire::after {
+  position: absolute;
+  top: 0;
+  left: -4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--app);
+  content: "";
+  opacity: 0;
+}
+
+.sealed .note {
+  max-width: 68ch;
+  color: var(--snow-muted);
+  font-size: 15px;
+}
+
+/* Ways to connect, between the lines of a grid */
+
+.ways {
+  max-width: calc(var(--wide) + 2 * var(--side));
+  margin: 0 auto;
+}
+
+.ways ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  margin: 56px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  list-style: none;
+}
+
+.ways li {
+  padding: 32px 24px 28px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.ways li svg {
+  width: 100%;
+  max-width: 220px;
+  margin-bottom: 28px;
+}
+
+.ways li p {
+  color: var(--muted);
+}
+
+.ways .beam {
+  stroke: none;
+}
+
+/* The account window */
+
+.account {
+  display: grid;
+  align-items: center;
+  gap: 64px;
+  max-width: calc(var(--wide) + 2 * var(--side));
+  margin: 0 auto;
+}
+
+main > .account {
+  padding-top: 0;
+}
+
+.account dl {
+  margin: 40px 0 0;
+}
+
+.account dl > div {
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+
+.account dt {
+  font-weight: 700;
+}
+
+.account dd {
+  margin: 2px 0 0;
+  color: var(--muted);
+}
+
+.window {
+  position: relative;
+  justify-self: center;
+  width: min(100%, 380px);
+  padding: 28px 22px 22px;
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  background: light-dark(#ffffff, #1b1f27);
+  box-shadow: 0 24px 64px light-dark(rgb(20 22 27 / 12%), rgb(0 0 0 / 40%));
+}
+
+.who {
+  display: grid;
+  justify-items: center;
+}
+
+.who ellipse {
+  fill: #ffffff;
+}
+
+.who svg {
+  width: 56px;
+  margin-bottom: 10px;
+}
+
+.who span,
+.row small {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.who b {
+  font-size: 1.9rem;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+}
+
+.chips {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 18px 0 14px;
+}
+
+.chips span {
+  padding: 9px 0;
+  border-radius: 12px;
+  background: light-dark(#eef0f5, #272c37);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  font-size: 15px;
+}
+
+.row > span:nth-child(2) {
+  flex: 1;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.row small {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.row > svg,
+.coin {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+
+.coin {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.coin.app {
+  background: var(--app);
+}
+
+.coin.wallet {
+  background: var(--wallet);
+}
+
+.change {
+  display: grid;
+  justify-items: end;
+}
+
+.change i {
+  grid-area: 1 / 1;
+  font-style: normal;
+}
+
+.change i:first-child {
+  opacity: 0;
+}
+
+.row.sent {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.row .disc {
+  fill: light-dark(#dff2e9, #1d3a2e);
+}
+
+.row .tick {
+  fill: none;
+  stroke: light-dark(#17764f, #6fd3a6);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3;
+}
+
+.row .busy {
+  fill: none;
+  stroke: var(--muted);
+  stroke-dasharray: 0.7 1;
+  stroke-width: 3;
+  opacity: 0;
+}
+
+.prompt {
+  position: absolute;
+  right: 22px;
+  bottom: 24px;
+  left: 22px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--wallet-text);
+  color: light-dark(#ffffff, #14161b);
+  font-weight: 700;
+  text-align: center;
+  opacity: 0;
+}
+
+/* Code */
+
+.code {
+  background: var(--tint);
+}
+
+.code > * {
+  max-width: var(--wide);
+  margin-inline: auto;
+}
+
+.code > h2 {
+  max-width: var(--wide);
+}
+
+.code > .lead {
+  max-width: var(--wide);
+}
+
+.tabs {
+  margin-top: 44px;
+}
+
+.tab-list {
+  display: flex;
+  position: relative;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tab-list[hidden] {
+  display: none;
+}
+
+.tab-list button {
+  flex: none;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tab-list button:focus-visible {
+  outline-offset: -4px;
+}
+
+.tab-list button[aria-selected="true"] {
+  color: var(--ink);
+}
+
+.tab-list .marker {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  height: 3px;
+  background: var(--app);
+  transform-origin: left;
+}
+
+.panel h3 {
+  margin: 28px 0 0;
+}
+
+.panel pre {
+  min-height: 25em;
+  margin: 0;
+  padding: 24px 0;
+  font-size: 15px;
+  line-height: 1.65;
+  overflow-x: auto;
+}
+
+.panel .line {
+  display: block;
+}
+
+/* A relay of your own */
+
+.own {
+  display: grid;
+  align-items: center;
+  gap: 56px;
+}
+
+.own-text > p:last-child {
+  margin-top: 24px;
+}
+
+.hub {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.hub path {
+  fill: none;
+  stroke: var(--night-line);
+  stroke-width: 3;
+}
+
+.hub .center path {
+  stroke: none;
+}
+
+.hub .center .app {
+  fill: var(--app);
+}
+
+.hub .center .wallet {
+  fill: var(--wallet);
+}
+
+.hub .disc {
+  fill: var(--night-tint);
+  stroke: var(--night-line);
+  stroke-width: 3;
+}
+
+.terminal {
+  max-width: 560px;
+  margin: 24px auto 0;
+  padding: 20px 22px;
+  border: 1.5px solid var(--night-line);
+  border-radius: 16px;
+  background: #0d0f13;
+  font-size: 14px;
+  line-height: 1.9;
+  white-space: pre-wrap;
+}
+
+.terminal .command::before {
+  color: var(--snow-muted);
+  content: "$ ";
+}
+
+.terminal .command {
+  display: inline-block;
+}
+
+.terminal .answer {
+  color: #eaa967;
+}
+
+/* Where it stands */
+
+.status {
+  max-width: calc(var(--wide) + 2 * var(--side));
+  margin: 0 auto;
+}
+
+.columns-2 {
+  display: grid;
+  gap: 48px;
+  margin-top: 56px;
+}
+
+.checks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checks li {
+  display: flex;
+  gap: 14px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.checks svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+}
+
+.checks circle {
+  fill: var(--app);
+}
+
+.checks path {
+  fill: none;
+  stroke: #ffffff;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+}
+
+.checks.open circle {
+  fill: none;
+  stroke: var(--wallet);
+  stroke-width: 3;
+}
+
+/* Closing */
+
+.closing {
+  display: grid;
+  justify-items: center;
+  gap: 32px;
+  background: var(--app);
+  color: #ffffff;
+  text-align: center;
+}
+
+.closing-mark {
+  height: 190px;
+  overflow: visible;
+}
+
+.closing-mark .app {
+  fill: #ffffff;
+}
+
+.closing-mark .wallet {
+  fill: var(--night);
+}
+
+.closing .actions {
+  justify-content: center;
+}
+
+.closing .button {
+  border-color: #ffffff;
+  background: #ffffff;
+  color: #14161b;
+}
+
+.closing .button.quiet {
+  background: transparent;
+  color: #ffffff;
+}
+
+.closing :focus-visible {
+  outline-color: #ffffff;
+}
+
+.button:hover {
+  background: light-dark(#343842, #d5d8df);
+}
+
+.button.quiet:hover {
+  background: var(--tint);
+}
+
+.closing .button:hover {
+  background: #e6e9fb;
+}
+
+.closing .button.quiet:hover {
+  background: rgb(255 255 255 / 14%);
+}
+
+.install button:hover,
+.tab-list button:hover {
+  color: var(--app-text);
+}
+
+@media (min-width: 900px) {
+  .hero {
+    grid-template-columns: 1.08fr 1fr;
+  }
+
+  .flow-inner {
+    display: grid;
+    grid-template-columns: 1fr 1.1fr;
+    column-gap: 72px;
+  }
+
+  .flow-stage {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    align-self: start;
+    top: calc(50vh - 210px);
+    margin: 0;
+    padding: 0;
+  }
+
+  .stage {
+    max-width: none;
+    max-height: 470px;
+  }
+
+  .flow-steps {
+    margin-top: -8vh;
+    padding-left: 32px;
+  }
+
+  .flow-steps::before,
+  .flow-steps::after {
+    position: absolute;
+    top: 20vh;
+    bottom: 20vh;
+    left: 0;
+    width: 3px;
+    background: var(--line);
+    content: "";
+  }
+
+  .flow-steps::after {
+    background: var(--app);
+    transform-origin: top;
+  }
+
+  .flow-steps li,
+  .flow-steps li:last-child {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 66vh;
+    padding: 0;
+  }
+
+  .lane {
+    grid-template-columns: 1fr 56px 1.2fr 56px 1fr;
+  }
+
+  .lane .wire {
+    align-self: center;
+    width: 100%;
+    height: 3px;
+  }
+
+  .lane .wire::after {
+    top: -4px;
+    left: 0;
+  }
+
+  .account {
+    grid-template-columns: 1.1fr 1fr;
+  }
+
+  .own {
+    grid-template-columns: 1fr 1.1fr;
+    padding-inline: max(var(--side), calc((100% - var(--wide)) / 2));
+  }
+
+  .columns-2 {
+    grid-template-columns: 1fr 1fr;
+    gap: 72px;
+  }
+}
+
+/*
+ * Movement. Everything above is how it ends, so nothing is missing without the script, without
+ * these features, or for users who want less motion.
+ *
+ * The script gives each scene the value "wait" when it is out of view, and "play" when it is not.
+ */
+
+@media (prefers-reduced-motion: no-preference) {
+  .button,
+  .install button,
+  .tab-list button {
+    transition:
+      background-color 0.15s,
+      color 0.15s;
+  }
+
+  /* Opening: the grid is drawn, then the circles, and the hooks take hold of each other. */
+
+  .hero-text > * {
+    animation: arrive 0.7s var(--glide) both;
+  }
+
+  .hero-text > :nth-child(2) {
+    animation-delay: 0.08s;
+  }
+
+  .hero-text > :nth-child(3) {
+    animation-delay: 0.16s;
+  }
+
+  .hero-text > :nth-child(4) {
+    animation-delay: 0.24s;
+  }
+
+  .clasp .grid {
+    animation: draw-down 0.8s var(--glide) both;
+    transform-origin: 0 -1px;
+  }
+
+  .clasp .grid.across {
+    animation-name: draw-across;
+    transform-origin: -1px 0;
+  }
+
+  .clasp .circles circle {
+    stroke-dasharray: 1;
+    animation: draw 0.9s ease-in-out 0.35s both;
+  }
+
+  .clasp .circles circle:nth-child(n + 4) {
+    animation-delay: 0.55s;
+  }
+
+  .clasp .app {
+    animation: rise-in 0.9s cubic-bezier(0.3, 1.2, 0.5, 1) 1s both;
+  }
+
+  .clasp .wallet {
+    animation: sink-in 0.9s cubic-bezier(0.3, 1.2, 0.5, 1) 1s both;
+  }
+
+  .clasp .passing {
+    stroke: var(--ink);
+    stroke-dasharray: 0.01 40;
+    stroke-linecap: round;
+    stroke-width: 50;
+    animation: pass 1.8s ease-in-out 2.1s 3;
+  }
+
+  /* How it works */
+
+  .stage :is(.qr, .letter, .idle, .ask, .done) {
+    transition: opacity 0.35s;
+  }
+
+  .stage .hands * {
+    transition:
+      opacity 0.4s,
+      transform 0.7s cubic-bezier(0.3, 1.25, 0.5, 1);
+  }
+
+  .flow-stage[data-step="1"] .sent.first,
+  .flow-stage[data-step="2"] .sent.second {
+    animation: send 0.9s ease-in-out 0.2s;
+  }
+
+  .flow-stage[data-step="2"] .back.first {
+    animation: send 0.7s ease-in-out 1.5s;
+  }
+
+  .flow-stage[data-step="2"] .back.second {
+    animation: send 0.7s ease-in-out 2.2s;
+  }
+
+  .flow-stage[data-step="2"] :is(.approve, .approve-text) {
+    animation: press 0.4s 1.2s;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .flow-steps h3 {
+    transition: color 0.3s;
+  }
+
+  .flow-stage[data-step="3"] .done path {
+    stroke-dasharray: 1;
+    animation: draw 0.4s ease-out 0.35s both;
+  }
+
+  .flow-stage[data-step="3"] .sent.first {
+    animation: send 0.8s ease-in-out 0.8s 2;
+  }
+
+  .flow-stage[data-step="3"] .sent.second {
+    animation: send 0.8s ease-in-out 1.5s 2;
+  }
+
+  .flow-stage[data-step="3"] .back.first {
+    animation: send 0.8s ease-in-out 2.8s 2;
+  }
+
+  .flow-stage[data-step="3"] .back.second {
+    animation: send 0.8s ease-in-out 3.5s 2;
+  }
+
+  /* What the relay sees */
+
+  .lane[data-sending] .wire::after {
+    animation: go-down 0.5s ease-in-out;
+  }
+
+  .lane[data-sending] .wire ~ .wire::after {
+    background: var(--wallet);
+    animation-delay: 0.45s;
+  }
+
+  [data-scene="wait"] {
+    --run: paused;
+  }
+
+  [data-scene="play"] {
+    --run: running;
+  }
+
+  /* Ways to connect */
+
+  .ways li:nth-child(2) {
+    --wait: 0.12s;
+  }
+
+  .ways li:nth-child(3) {
+    --wait: 0.24s;
+  }
+
+  .ways li:nth-child(4) {
+    --wait: 0.36s;
+  }
+
+  :is([data-scene="wait"], [data-scene="play"]) {
+    & .corners > g {
+      animation: gather 0.7s var(--glide) var(--wait, 0s) both var(--run);
+    }
+
+    & .corners > :nth-child(1) {
+      --from: -24px, -16px;
+    }
+
+    & .corners > :nth-child(2) {
+      --from: 24px, -16px;
+    }
+
+    & .corners > :nth-child(3) {
+      --from: -24px, 16px;
+    }
+
+    & .dots circle {
+      animation: pop 0.35s var(--glide) calc(var(--wait, 0s) + 0.45s) both var(--run);
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    & .dots :nth-child(3n + 1) {
+      animation-delay: calc(var(--wait, 0s) + 0.6s);
+    }
+
+    & .dots :nth-child(3n + 2) {
+      animation-delay: calc(var(--wait, 0s) + 0.75s);
+    }
+
+    & .beam {
+      stroke: var(--app);
+      stroke-linecap: round;
+      stroke-width: 3;
+      animation: sweep 1.1s ease-in-out calc(var(--wait, 0s) + 1.2s) 2 alternate both var(--run);
+    }
+
+    & .wallets circle {
+      animation: slide-in 0.6s var(--glide) var(--wait, 0s) both var(--run);
+    }
+
+    & .wallets :nth-child(2) {
+      animation-delay: calc(var(--wait, 0s) + 0.1s);
+    }
+
+    & .wallets :nth-child(3) {
+      animation-delay: calc(var(--wait, 0s) + 0.2s);
+    }
+
+    & .wallets :nth-child(4) {
+      animation-delay: calc(var(--wait, 0s) + 0.3s);
+    }
+
+    & .popup {
+      animation: unfold 0.5s var(--glide) calc(var(--wait, 0s) + 0.9s) both var(--run);
+      transform-origin: 132px 40px;
+    }
+
+    & :is(.ridges path, .turn) {
+      stroke-dasharray: 1;
+      animation: draw 0.9s ease-in-out var(--wait, 0s) both var(--run);
+    }
+
+    & .ridges :nth-child(2) {
+      animation-delay: calc(var(--wait, 0s) + 0.2s);
+    }
+
+    & .ridges :nth-child(3) {
+      animation-delay: calc(var(--wait, 0s) + 0.4s);
+    }
+
+    & .ridges :nth-child(4) {
+      animation-delay: calc(var(--wait, 0s) + 0.6s);
+    }
+
+    & .screens .app {
+      animation: from-below 0.8s var(--glide) calc(var(--wait, 0s) + 0.5s) both var(--run);
+    }
+
+    & .screens .wallet {
+      animation: from-above 0.8s var(--glide) calc(var(--wait, 0s) + 0.5s) both var(--run);
+    }
+
+    /* The account window: it asks, the wallet approves, and the network confirms. */
+
+    & .send {
+      animation: press 0.4s 0.6s both var(--run);
+    }
+
+    & .prompt {
+      animation: ask 1.8s 1.1s both var(--run);
+    }
+
+    &.window .row.sent {
+      animation: arrive 0.5s var(--glide) 2.9s both var(--run);
+    }
+
+    & .row .change i:first-child {
+      animation: leave 0.3s 3s both var(--run);
+    }
+
+    & .row .change i:last-child {
+      animation: appear 0.3s 3.1s both var(--run);
+    }
+
+    & .row.sent .change i:first-child {
+      animation-delay: 5s;
+    }
+
+    & .row.sent .change i:last-child {
+      animation-delay: 5.1s;
+    }
+
+    & .row .busy {
+      animation:
+        turn 0.9s linear 2.9s 3 both var(--run),
+        leave 0.2s 5s both var(--run);
+      transform-origin: center;
+    }
+
+    & .row .tick {
+      stroke-dasharray: 1;
+      animation: draw 0.4s ease-out 5.1s both var(--run);
+    }
+
+    /* Code */
+
+    & .panel .line {
+      animation: line-in 0.4s var(--glide) both var(--run);
+    }
+
+    /* A relay of your own */
+
+    & .command {
+      animation: type 0.9s steps(18) 0.3s both var(--run);
+    }
+
+    & .answer {
+      animation: appear 0.2s 1.5s both var(--run);
+    }
+
+    & .hub .center {
+      animation: pop 0.5s var(--glide) 1.6s both var(--run);
+      transform-origin: center;
+    }
+
+    & .hub .lines path {
+      stroke-dasharray: 1;
+      animation: draw 0.7s ease-in-out 2s both var(--run);
+    }
+
+    & .hub .ends circle {
+      animation: pop 0.4s var(--glide) 2.4s both var(--run);
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    & .hub .ends :nth-child(2) {
+      animation-delay: 2.5s;
+    }
+
+    & .hub .ends :nth-child(3) {
+      animation-delay: 2.6s;
+    }
+
+    /* Where it stands: one after the other */
+
+    & .checks li {
+      animation: arrive 0.5s var(--glide) var(--turn, 0s) both var(--run);
+    }
+
+    & .checks :is(path, .open circle),
+    & .checks.open circle {
+      stroke-dasharray: 1;
+      animation: draw 0.45s ease-out calc(var(--turn, 0s) + 0.25s) both var(--run);
+    }
+
+    & .checks :nth-child(2) {
+      --turn: 0.18s;
+    }
+
+    & .checks :nth-child(3) {
+      --turn: 0.36s;
+    }
+
+    & .checks :nth-child(4) {
+      --turn: 0.54s;
+    }
+
+    /* Closing: they let go, and take hold again. */
+
+    & .closing-mark .app {
+      animation: open-down 1.8s var(--glide) 0.2s both var(--run);
+    }
+
+    & .closing-mark .wallet {
+      animation: open-up 1.8s var(--glide) 0.2s both var(--run);
+    }
+  }
+
+  .tab-list .marker {
+    transition: transform 0.3s var(--glide);
+  }
+
+  @supports (animation-timeline: view()) {
+    .rise {
+      animation: arrive linear both;
+      animation-range: entry 5% entry 95%;
+      animation-timeline: view();
+    }
+
+    .flow-steps::after {
+      animation: grow-down linear both;
+      animation-range: cover 28% cover 78%;
+      animation-timeline: view();
+    }
+  }
+
+  /* For browsers without animations that follow the scroll position. */
+  .rise[data-rise="wait"] {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+
+  .rise[data-rise="in"] {
+    transition:
+      opacity 0.6s,
+      transform 0.6s var(--glide);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 900px) {
+  .lane[data-sending] .wire::after {
+    animation-name: go-across;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes leave {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes draw {
+  from {
+    opacity: 0;
+    stroke-dashoffset: 1;
+  }
+
+  1% {
+    opacity: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes draw-down {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes draw-across {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes grow-down {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes sink-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes pass {
+  from {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+
+  99% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+    stroke-dashoffset: -20;
+  }
+}
+
+@keyframes send {
+  0% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+
+  99% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -9;
+  }
+}
+
+@keyframes press {
+  50% {
+    transform: scale(0.92);
+  }
+}
+
+@keyframes go-down {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(29px);
+  }
+}
+
+@keyframes go-across {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(45px);
+  }
+}
+
+@keyframes gather {
+  from {
+    opacity: 0;
+    transform: translate(var(--from));
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+}
+
+@keyframes sweep {
+  from {
+    opacity: 0;
+    transform: translateY(-40px);
+  }
+
+  10%,
+  90% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@keyframes from-below {
+  from {
+    transform: translateY(34px);
+  }
+}
+
+@keyframes from-above {
+  from {
+    transform: translateY(-34px);
+  }
+}
+
+@keyframes ask {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+
+  20%,
+  85% {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+@keyframes turn {
+  to {
+    opacity: 1;
+    transform: rotate(1turn);
+  }
+
+  from {
+    opacity: 1;
+  }
+}
+
+@keyframes line-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+
+@keyframes type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes open-down {
+  45% {
+    transform: translateY(4px);
+  }
+}
+
+@keyframes open-up {
+  45% {
+    transform: translateY(-4px);
+  }
+}

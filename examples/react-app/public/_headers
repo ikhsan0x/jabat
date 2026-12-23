@@ -8,6 +8,9 @@
 /
   Cache-Control: public, max-age=0, must-revalidate, no-transform
 
+/demo
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+
 /wallet
   Cache-Control: public, max-age=0, must-revalidate, no-transform
 
