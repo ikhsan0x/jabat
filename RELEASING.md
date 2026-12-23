@@ -17,28 +17,21 @@ broken workflow can publish anything.
 What is published cannot be changed, and a version cannot be used twice. If something is wrong, reject the packages
 instead, fix it, and stage the same version again.
 
-## The first release
-
-npm does not know the workflow yet, so it needs a token once. All of this works in a browser:
-
-1. On npmjs.com, turn on two-factor authentication, and create the free organization `jabat`.
-2. Under **Access Tokens**, generate a new token:
-   - **Permissions**: Read and write (stage only)
-   - **Select Packages**: Only select packages and scopes, `@jabat`
-   - **Expiration**: 7 days
-3. On GitHub, open **Settings**, **Secrets and variables**, **Actions** of this repository. Add the token as the
-   repository secret `NPM_TOKEN`.
-4. Push the tag `v0.1.0`, and approve the packages as above. Until then, npm shows a placeholder with the version
-   `0.0.0-stage`.
-
 ## Without a token
 
-Do this shortly before the next release, because npm forgets a trusted publisher that publishes nothing within two
-days. In the settings of each package on npmjs.com, add one:
+The first release used a token, which is still in the secret `NPM_TOKEN` of the repository until it expires. npm can
+recognise the workflow instead. Set that up shortly before the next release, because npm forgets a trusted publisher
+that publishes nothing within two days. In the settings of each package on npmjs.com, add one:
 
 - **Publisher**: GitHub Actions
 - **Repository**: `ikhsan0x/jabat`
 - **Workflow**: `release.yml`
 - **Allowed actions**: only staging
 
-Then delete the secret `NPM_TOKEN` and the token itself.
+Then delete the secret and the token.
+
+## A new package
+
+npm knows no trusted publisher for a package that does not exist yet. So its first version needs a token again: on
+npmjs.com, under **Access Tokens**, with the permission **Read and write (stage only)** for the scope `@jabat`. Put it
+into the repository secret `NPM_TOKEN`, and delete it afterwards.

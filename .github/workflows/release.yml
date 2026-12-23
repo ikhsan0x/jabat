@@ -39,7 +39,7 @@ jobs:
       - run: npm install --global npm@12.2.3
       - name: Stage the packages that are not on npm yet
         env:
-          # Only the first release needs it. Afterwards, npm recognises the workflow.
+          # Only for packages that have no trusted publisher yet. See RELEASING.md.
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           failed=""

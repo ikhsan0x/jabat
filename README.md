@@ -44,7 +44,18 @@ other directly, and whoever carries the messages cannot read them.
 All of them are ES modules, for browsers, bundlers and Node.js 22.12 or later, where `require()` loads them as
 well. For a page without a build, `@jabat/vanilla` has a file for a script tag.
 
-The packages are not on npm yet. To try them, run the demo.
+Install the one you need from [npm](https://www.npmjs.com/org/jabat), for example for React:
+
+```bash
+npm install @jabat/react
+```
+
+Apps also need a relay. Start one on your computer to try things out, and
+[run your own](packages/relay) for your users:
+
+```bash
+npx @jabat/relay
+```
 
 ## Try the demo
 
