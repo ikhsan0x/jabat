@@ -4,9 +4,14 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Publishes the website again without a change, for example after changing a setting.
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+# One after the other, or an older change could be published after a newer one.
+concurrency: ${{ github.workflow }}-${{ github.ref }}
 
 jobs:
   check:
@@ -51,3 +56,12 @@ jobs:
           name: browser-tests
           path: e2e/playwright-report
           retention-days: 7
+
+  website:
+    # Is skipped if one of them fails.
+    needs: [check, browser]
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/website.yml
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

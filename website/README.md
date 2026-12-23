@@ -31,8 +31,11 @@ them come to an end. The security policy allows no `style` attributes, so set wh
 
 ## Deployment
 
-The [website workflow](../.github/workflows/website.yml) publishes every change on `main` to Cloudflare
-Workers. It needs two secrets in the settings of the repository, and only builds the site without them:
+Every change on `main` is published to Cloudflare Workers, once it has passed all tests. That is the last step of the
+[CI workflow](../.github/workflows/ci.yml). If a test fails, the website stays as it is. To publish it again without a
+change, start that workflow by hand.
+
+This needs two secrets in the settings of the repository. Without them, the site is only built:
 
 | Secret                  | Value                                                                                 |
 | ----------------------- | ------------------------------------------------------------------------------------- |
