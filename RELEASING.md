@@ -19,16 +19,15 @@ instead, fix it, and stage the same version again.
 
 ## Without a token
 
-The first release used a token, which is still in the secret `NPM_TOKEN` of the repository until it expires. npm can
-recognise the workflow instead. Set that up shortly before the next release, because npm forgets a trusted publisher
-that publishes nothing within two days. In the settings of each package on npmjs.com, add one:
+npm recognises the release workflow of this repository as the trusted publisher of every package, so there is no token
+that could be stolen. If one has to be set up again, add this in the settings of the package on npmjs.com:
 
 - **Publisher**: GitHub Actions
 - **Repository**: `ikhsan0x/jabat`
 - **Workflow**: `release.yml`
 - **Allowed actions**: leave both boxes empty. Staging is always allowed, and the workflow needs nothing else
 
-Then delete the secret and the token.
+Do that shortly before a release. npm forgets a new trusted publisher that publishes nothing within two days.
 
 ## A new package
 
