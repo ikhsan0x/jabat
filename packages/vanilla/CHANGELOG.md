@@ -1,5 +1,12 @@
 # @jabat/vanilla
 
+## 0.2.0
+
+### Patch Changes
+
+- 8612394: The button to change the account has its visible address in its name, so that voice control can press it.
+- @jabat/core@0.2.0
+
 ## 0.1.1
 
 ### Patch Changes
