@@ -26,7 +26,7 @@ that publishes nothing within two days. In the settings of each package on npmjs
 - **Publisher**: GitHub Actions
 - **Repository**: `ikhsan0x/jabat`
 - **Workflow**: `release.yml`
-- **Allowed actions**: only staging
+- **Allowed actions**: leave both boxes empty. Staging is always allowed, and the workflow needs nothing else
 
 Then delete the secret and the token.
 
