@@ -16,4 +16,5 @@ export {
   type Vault,
   type VaultPasskey,
 } from "./vault.ts";
+export { createWallet, type PasskeyWallet, restoreWallet } from "./wallet.ts";
 export { type CreatedPasskey, isPasskeySupported, type PasskeyDescriptor } from "./webauthn.ts";

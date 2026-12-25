@@ -8,7 +8,9 @@ import {
   createWallet,
   FingerprintReader,
   keepWindowsOpen,
+  lookInCloud,
   openWallet,
+  saveCopy,
   wantedToClose,
 } from "../support/fingerprint.ts";
 import { phone } from "../support/screen.ts";
@@ -111,6 +113,20 @@ test("opens the same wallet with another passkey", async () => {
   expect(await readPhrase(wallet)).toEqual(phrase);
 });
 
+test("brings a wallet back with nothing but the fingerprint", async () => {
+  const wallet = await connectWithFingerprint(demo);
+  const address = await addressOf(wallet);
+  await expect(wallet.getByText("In your passkey")).toBeVisible();
+  await expect(wallet.getByRole("alert")).toHaveCount(0);
+
+  // A new device has the passkey, and nothing else.
+  await wallet.evaluate(() => localStorage.clear());
+  await wallet.reload();
+  await wallet.getByRole("button", { name: "I have a wallet" }).click();
+  await expect(wallet.locator("code.address")).toHaveText(address);
+  await expect(wallet.getByText("In your passkey")).toBeVisible();
+});
+
 test("brings a wallet back from the cloud, and from its phrase", async () => {
   const wallet = await connectWithFingerprint(demo);
   const address = await addressOf(wallet);
@@ -122,15 +138,19 @@ test("brings a wallet back from the cloud, and from its phrase", async () => {
     expect(stored, "the phrase is not in the storage").not.toMatch(new RegExp(`\\b${word}\\b`));
   }
 
-  await openSetting(/^Backup/);
+  await wallet.getByRole("button", { name: "Back" }).click();
+  await saveCopy(wallet, "Demo cloud");
+  await wallet.getByRole("button", { name: /^Backup/ }).click();
   await wallet.getByRole("button", { name: "Remove wallet" }).click();
-  await wallet.getByRole("button", { name: "Continue with Demo cloud" }).click();
+  await lookInCloud(wallet, "Demo cloud");
   await expect(wallet.getByRole("heading", { name: "Welcome back" })).toBeVisible();
   await wallet.getByRole("button", { name: "Open with fingerprint" }).click();
   await expect(wallet.locator("code.address")).toHaveText(address);
 
-  await wallet.evaluate(() => localStorage.removeItem("jabat-passkey-wallet"));
+  await wallet.evaluate(() => localStorage.clear());
   await wallet.reload();
+  await lookInCloud(wallet, "Demo cloud");
+  await expect(wallet.getByText("There is no wallet in Demo cloud")).toBeVisible();
   await wallet.getByRole("button", { name: "Use a recovery phrase" }).click();
   const input = wallet.getByLabel(/Type the twelve words/);
   const open = wallet.getByRole("button", { name: /Open and add/ });
@@ -140,7 +160,7 @@ test("brings a wallet back from the cloud, and from its phrase", async () => {
   await input.fill(phrase.join(" "));
   await open.click();
   await expect(wallet.locator("code.address")).toHaveText(address);
-  await expect(wallet.getByRole("alert"), "there is no backup of it").toBeVisible();
+  await expect(wallet.getByRole("alert"), "its new passkey is no backup").toBeVisible();
 });
 
 test("still opens the wallet when the browser blocks windows", async ({ page }) => {
@@ -183,8 +203,7 @@ test.describe("on a phone", () => {
   test("warns if there is no backup", async ({ context }) => {
     await keepWindowsOpen(context);
     await demo.openWallets();
-    const { wallet } = await openWallet(demo);
-    await wallet.getByRole("button", { name: "Create without a cloud" }).tap();
+    const { wallet } = await openWallet(demo, { isSynced: false });
     await wallet.getByRole("button", { name: "Create with fingerprint" }).tap();
     await approveConnection(wallet);
     await expect(wallet.getByRole("alert")).toBeVisible();
@@ -221,8 +240,12 @@ test.describe("with windows that really close", () => {
         const [allowed] = options?.publicKey?.allowCredentials ?? [];
         const id = encode(new Uint8Array(allowed?.id as ArrayBuffer));
         const first = await createSecret(id);
+        const authenticatorData = new Uint8Array(37);
+        // Present, verified, and backed up.
+        authenticatorData[32] = 0x1d;
         return {
           id,
+          response: { authenticatorData: authenticatorData.buffer, userHandle: null },
           getClientExtensionResults: () => ({ prf: { results: { first } } }),
         } as unknown as Credential;
       };

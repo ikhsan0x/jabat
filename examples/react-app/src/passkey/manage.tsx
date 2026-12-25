@@ -2,17 +2,13 @@ import { toRecoveryPhrase } from "@jabat/passkey";
 import type { PasskeyWalletPage } from "@jabat/react";
 import { type ReactElement, type ReactNode, useEffect, useState } from "react";
 import { cloud, isDemoCloud } from "./cloud.ts";
-import type { DeviceRecord } from "./device.ts";
+import { type DeviceRecord, isBackedUp, isInPasskey } from "./device.ts";
 import type { FingerprintWallet } from "./use-wallet.ts";
 import { formatDate } from "./welcome.tsx";
 
 export interface ManageProps {
   readonly wallet: FingerprintWallet;
   readonly record: DeviceRecord;
-}
-
-export function isBackedUp({ isInCloud, hasPhrase }: DeviceRecord): boolean {
-  return isInCloud || hasPhrase;
 }
 
 /** The overview: what protects the wallet, and what is missing. */
@@ -24,8 +20,13 @@ export function Overview({
 }): ReactElement {
   const { vault, isInCloud, hasPhrase } = record;
   const { length } = vault.passkeys;
+  const backupStatus = isInCloud
+    ? `In ${cloud.name}`
+    : isInPasskey(record)
+      ? "In your passkey"
+      : "Not saved";
   const rows: readonly { page: PasskeyWalletPage; name: string; status: string }[] = [
-    { page: "backup", name: "Backup", status: isInCloud ? `In ${cloud.name}` : "Not saved" },
+    { page: "backup", name: "Backup", status: backupStatus },
     {
       page: "phrase",
       name: "Recovery phrase",
@@ -93,13 +94,26 @@ function Backup({
   children,
 }: SectionProps & { readonly onRemoved: () => void }): ReactElement {
   const { run, saveToCloud, forget, isBusy } = wallet;
+  const { isInCloud, vault } = record;
+  const needsNoCopy = isInPasskey(record);
   return (
     <section>
       <h2>Backup</h2>
+      {needsNoCopy && (
+        <p>
+          Your password manager keeps this wallet with your passkey. On another device, choose “I
+          have a wallet” and use your fingerprint. If you delete the passkey, only your recovery
+          phrase brings the wallet back.
+        </p>
+      )}
       <p>
-        {record.isInCloud
-          ? `${cloud.name} has a copy of your wallet. On another device, continue with ${cloud.name} and use your fingerprint.`
-          : `Save an encrypted copy to ${cloud.name}. It can only be opened with your passkey, not by ${cloud.name}.`}
+        {isInCloud
+          ? `${cloud.name} has a copy of your wallet. On another device, choose “Other ways” to open it.`
+          : needsNoCopy
+            ? vault.passkeys.length > 1
+              ? `Your other passkeys only work together with a copy in ${cloud.name}. It is encrypted, so ${cloud.name} cannot open it.`
+              : `You can also save an encrypted copy to ${cloud.name}. That is only needed for more passkeys.`
+            : `Save an encrypted copy to ${cloud.name}. It can only be opened with your passkey, not by ${cloud.name}.`}
       </p>
       {isDemoCloud && (
         <p className="hint">
@@ -109,11 +123,11 @@ function Backup({
       <div className="actions">
         <button
           type="button"
-          className={record.isInCloud ? "jabat-button jabat-secondary" : "jabat-button"}
+          className={isInCloud || needsNoCopy ? "jabat-button jabat-secondary" : "jabat-button"}
           disabled={isBusy}
           onClick={() => void run(saveToCloud)}
         >
-          {record.isInCloud ? "Save again" : `Save to ${cloud.name}`}
+          {isInCloud ? "Save again" : `Save to ${cloud.name}`}
         </button>
         {children}
       </div>
@@ -163,8 +177,8 @@ function Phrase({ wallet, record, children }: SectionProps): ReactElement {
     <section>
       <h2>Recovery phrase</h2>
       <p>
-        These twelve words bring your wallet back without a passkey and without {cloud.name}. Write
-        them on paper. Whoever reads them owns the wallet.
+        These twelve words bring your wallet back even if you lose your passkey. Write them on
+        paper. Whoever reads them owns the wallet.
       </p>
       {phrase && (
         <ol className="phrase">
@@ -210,7 +224,8 @@ function Passkeys({ wallet, record, children }: SectionProps): ReactElement {
       <h2>Passkeys</h2>
       <p>
         Each of these opens your wallet. Add one from another device or password manager, so that
-        losing one does not lock you out.
+        losing one does not lock you out. Then keep a copy of the wallet in {cloud.name}, because
+        only the first passkey can do without.
       </p>
       <ul className="passkeys">
         {passkeys.map(({ id, rpId, provider, isSynced, createdAt }) => (

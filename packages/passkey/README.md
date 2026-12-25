@@ -8,47 +8,25 @@ npm install @jabat/passkey
 ```
 
 - **No password and no app.** The user's fingerprint, face or screen lock opens the wallet.
-- **Backup in the user's own Google Drive**, encrypted, so that Google cannot open it.
-- **A recovery phrase** (BIP-39) that works without either, and in other wallets.
-- **Several passkeys** for one wallet, from different devices, password managers or domains.
-
-## How it works
-
-The wallet's secret is random. A [passkey](https://passkeys.dev) derives a key through the
-[PRF extension](https://w3c.github.io/webauthn/#prf-extension), and that key encrypts the secret. The result
-is a **vault**: plain JSON that is useless without the passkey, and can be stored anywhere.
-
-| What    | Where                                                              |
-| ------- | ------------------------------------------------------------------ |
-| Passkey | The user's password manager, which syncs it to their other devices |
-| Vault   | This browser, and the user's Google Drive                          |
-| Secret  | In memory, for as long as it takes to sign                         |
-
-To open the wallet on a new phone, the user needs the passkey and the vault. With Google, both come with
-their account.
+- **No backup to take care of.** The wallet comes from the passkey, and password managers such as Google's and
+  Apple's bring passkeys to all of the user's devices.
+- **A recovery phrase** (BIP-39) that works without the passkey, and in other wallets.
+- **Several passkeys** for one wallet, from different devices, password managers or domains, with an encrypted copy in
+  the user's own Google Drive.
 
 ## Create a wallet
 
 ```ts
-import { createVault, googleDrive, newSecret } from "@jabat/passkey";
+import { createWallet } from "@jabat/passkey";
 
-const drive = googleDrive({ clientId: "1234.apps.googleusercontent.com" });
-
-// Opens a window, so call it from a click.
-await drive.connect();
-
-const [existing] = await drive.load();
-if (!existing) {
-  const secret = newSecret();
-  const vault = await createVault(secret, { appName: "My wallet", userName: "Main wallet" });
-  localStorage.setItem("vault", JSON.stringify(await drive.save(vault)));
-}
+// Asks the browser for a passkey, so call it from a click.
+const { vault, secret } = await createWallet({ appName: "My wallet", userName: "Main wallet" });
+localStorage.setItem("vault", JSON.stringify(vault));
+secret.fill(0);
 ```
 
-The browser asks the user twice: to save the passkey, and to use it. Only the second shows that the passkey
-can open the wallet again.
-
-Always look in the cloud first, as above. Otherwise people who come back end up with a second wallet.
+The browser asks the user twice: to save the passkey, and to use it. Only the second shows that the passkey gives
+the wallet back.
 
 ## Open it
 
@@ -65,28 +43,83 @@ secret.fill(0);
 Do this for every signature, instead of keeping the secret around. The fingerprint then belongs to the
 decision to sign, and a script that gets into the page finds nothing.
 
+## Bring it back on another device
+
+```ts
+import { restoreWallet } from "@jabat/passkey";
+
+const { vault, secret } = await restoreWallet();
+localStorage.setItem("vault", JSON.stringify(vault));
+secret.fill(0);
+```
+
+The user chooses their passkey, and the same wallet is there again. Offer this next to the button for a new wallet,
+or people who come back end up with a second one.
+
+## How it works
+
+A [passkey](https://passkeys.dev) derives a key through the
+[PRF extension](https://w3c.github.io/webauthn/#prf-extension). It is the same every time, and nothing else can compute
+it.
+
+1. `createWallet` works out the wallet's **secret** from that key and from 64 random bytes, which it stores in the
+   passkey as the user id. So the passkey alone is enough to work it out again.
+2. It encrypts the secret with a second key from the same passkey. The result is a **vault**: plain JSON that is
+   useless without a passkey, and can be stored anywhere. The browser keeps it to know which passkey to ask for.
+
+| What    | Where                                                              |
+| ------- | ------------------------------------------------------------------ |
+| Passkey | The user's password manager, which syncs it to their other devices |
+| Vault   | This browser. A copy in the cloud is optional                      |
+| Secret  | In memory, for as long as it takes to sign                         |
+
 ## Do not let people lose their wallet
 
-A wallet is lost when all copies of the vault, or all of its passkeys, are gone. Safari deletes what a
-website stored after a week without a visit, so a vault that is only in the browser is not safe. Remind
-people until they have a backup.
+- **Look at `isSynced`** of the passkey in `vault.passkeys`. If it is `false`, as with Windows Hello, the passkey exists
+  only on this device, and is no backup.
+- **Offer the recovery phrase.** `toRecoveryPhrase(secret)` returns twelve words, and `fromRecoveryPhrase(words)`
+  turns them back. They are the only way back for someone who deletes the passkey, or loses the Google or Apple account
+  that keeps it.
+- **Say that the account matters.** Whoever can use the passkeys of that account can take the wallet.
 
-- `drive.save(vault)` stores the vault, and resolves only when Google Drive really has it.
-- `toRecoveryPhrase(secret)` returns twelve words, and `fromRecoveryPhrase(words)` turns them back. This is the
-  only way back for someone who loses their Google account, because the passkey and the vault go with it.
-- `addPasskey(vault, secret, options)` adds a passkey of another device or password manager. Save the vault
-  it returns.
-- `isSynced` of a passkey tells whether other devices of the user have it too.
+`canRestore` tells which passkey of a vault can bring the wallet back alone. There is at most one.
 
-`removePasskey` makes a vault forget a passkey, but someone could have copied the vault before. If a passkey
-may be in the wrong hands, move the funds to a new wallet.
+## Several passkeys, or a wallet that exists already
+
+A passkey can also open a wallet that it did not make. It then needs the vault, so keep a copy of that somewhere:
+
+```ts
+import { addPasskey, createVault, fromRecoveryPhrase, googleDrive } from "@jabat/passkey";
+
+const drive = googleDrive({ clientId: "1234.apps.googleusercontent.com" });
+const names = { appName: "My wallet", userName: "Main wallet" };
+
+// A second passkey, such as one of another password manager.
+const both = await addPasskey(vault, secret, names);
+
+// Or a passkey for a wallet that the user brings along.
+const imported = await createVault(fromRecoveryPhrase(words), names);
+
+// Opens a window, so call it from a click.
+await drive.connect();
+localStorage.setItem("vault", JSON.stringify(await drive.save(both)));
+```
+
+- `drive.save(vault)` encrypts nothing itself, because a vault is encrypted already. It resolves only when Google Drive
+  really has it. `drive.load()` returns the vaults in the account, for `openVault`.
+- `restoreWallet` fails with the code `needs_backup` if the user chooses such a passkey. Look in the cloud then.
+- Safari deletes what a website stored after a week without a visit. A vault that is only in the browser is not safe,
+  unless its first passkey can restore the wallet.
+- `removePasskey` makes a vault forget a passkey, but someone could have copied the vault before, and the passkey that
+  made the wallet can always bring it back. If a passkey may be in the wrong hands, move the funds to a new wallet.
 
 ## Your domain
 
 A passkey belongs to the domain it was made on. Choose one that you will keep, and that only the wallet
 uses: every script on it could ask for the passkey.
 
-You can still move. Until everyone has moved, the old domain has to serve this file at
+You can still move, but a passkey of the new domain opens the wallet only together with its vault. So people then need
+a copy in the cloud, or their recovery phrase. Until everyone has moved, the old domain has to serve this file at
 `/.well-known/webauthn`, with the content type `application/json`:
 
 ```json
@@ -106,7 +139,7 @@ if (!hasPasskeyFor(vault)) {
 }
 ```
 
-- The vault comes from Google Drive if both domains use the same client id. For people without a backup, let
+- The vault comes from Google Drive if both domains use the same client id. For people without a copy there, let
   the old domain link to `moveUrl(vault, "https://wallet.new-domain.example")`, and call `takeMovedVault()` on the
   new one.
 - Chrome, Edge and Safari support this. In a browser that does not, `openVault` fails with the code

@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_In force since 23 December 2026._
+_In force since 25 December 2026._
 
 This policy covers the website at [jabat.kevincode.space](https://jabat.kevincode.space), the demo app and demo wallets
 on it, and the public relay at `jabat-relay.kevincode.space`. The maintainer of Jabat, who is
@@ -26,7 +26,8 @@ app.
 | Address of your wallet, when you sign in to the demo | A signed cookie in your browser. Our server checks it and keeps nothing              | 24 hours, or until you sign out                                 |
 | The connection of the demo                           | The storage of your browser                                                          | Until you disconnect. It stops working after seven days at most |
 | The demo wallets                                     | The storage of your browser. The fingerprint wallet is encrypted there               | Until you remove the wallet, or the data of this website        |
-| Backup of the fingerprint wallet                     | Your own Google Drive, encrypted, and only if you choose that                        | Until you delete it. See below                                  |
+| Passkey of the fingerprint wallet                    | Your password manager, such as Google's or Apple's, which syncs it to your devices   | Until you delete it there                                       |
+| Copy of the fingerprint wallet                       | Your own Google Drive, encrypted, and only if you choose that                        | Until you delete it. See below                                  |
 
 What you type into the example on the front page stays in your browser.
 
@@ -39,7 +40,11 @@ them.
 ### Fingerprint and face
 
 Your device checks them, and never passes them on. The website only learns that the check succeeded, and gets a key
-that belongs to this website alone.
+that belongs to this website alone. The fingerprint wallet is worked out from that key, in your browser.
+
+The key comes from a passkey. We put the address of this website, the name of the wallet with the date, and random numbers
+into it, and nothing else. We do not receive the passkey. Whoever provides your password manager keeps it under their own
+policy, and can know that you have a passkey for this website.
 
 ### Camera
 
@@ -48,7 +53,7 @@ stored or sent.
 
 ## Google Drive
 
-The fingerprint wallet can keep a backup in your own Google Drive. It does that only if you connect your Google account.
+The fingerprint wallet can keep a copy in your own Google Drive. It does that only if you connect your Google account.
 
 - **What we ask for:** the permission `drive.appdata`. It opens one hidden folder that belongs to this app. The app cannot
   see any other file of yours, or your name, email address or contacts.
@@ -89,7 +94,7 @@ We keep nothing that would let us find you, so you can do most of this yourself:
 1. Choose **Disconnect** in the demo. That also signs you out.
 2. Delete the data of this website in the settings of your browser. Write down the recovery phrase first if you want to keep a
    demo wallet.
-3. Delete the backup in Google Drive, as described above.
+3. Delete the passkey in your password manager, and the copy in Google Drive if you have one, as described above.
 
 For anything else, contact us.
 

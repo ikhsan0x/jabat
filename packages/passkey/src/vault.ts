@@ -10,7 +10,13 @@ import {
 } from "@noble/hashes/utils.js";
 import { base64urlnopad } from "@scure/base";
 import { PasskeyError } from "./errors.ts";
-import { type CreatedPasskey, createPasskey, deriveKey, forgetPasskey } from "./webauthn.ts";
+import {
+  type CreatedPasskey,
+  createPasskey,
+  type DerivedKey,
+  deriveKey,
+  forgetPasskey,
+} from "./webauthn.ts";
 
 /** A passkey, together with the wallet's secret that only it can decrypt. */
 export interface VaultPasskey extends CreatedPasskey {
@@ -20,13 +26,19 @@ export interface VaultPasskey extends CreatedPasskey {
   readonly createdAt: number;
   /** `hex(nonce || ciphertext)` of the wallet's secret. */
   readonly sealed: string;
+  /**
+   * Whether this passkey alone brings the wallet back, without a copy of the vault. That is so for
+   * the one that `createWallet` made. It is a backup only if it {@link CreatedPasskey.isSynced}.
+   */
+  readonly canRestore: boolean;
 }
 
 /**
  * The encrypted secret of a wallet, once for each passkey.
  *
- * Plain JSON, and useless without a passkey, so it can be stored anywhere. Losing every copy of it
- * is what a user cannot recover from, except with the recovery phrase.
+ * Plain JSON, and useless without a passkey, so it can be stored anywhere. Unless one of the passkeys
+ * {@link VaultPasskey.canRestore}, losing every copy of it is what a user cannot recover from, except
+ * with the recovery phrase.
  */
 export interface Vault {
   readonly version: 1;
@@ -40,7 +52,7 @@ export interface Vault {
 export interface NewPasskeyOptions {
   /** The name of the wallet, for the browser's window. */
   readonly appName: string;
-  /** What password managers show for this passkey, such as a shortened address. */
+  /** What password managers show for this passkey, such as a shortened address, or the date. */
   readonly userName: string;
   /**
    * The domain that the passkey belongs to. Defaults to the domain of the page. A domain higher up,
@@ -53,7 +65,8 @@ const NONCE_LENGTH = 24;
 const HEX = /^(?:[0-9a-f]{2})+$/;
 
 /**
- * Creates a passkey and encrypts the wallet's secret with it.
+ * Creates a passkey and encrypts the wallet's secret with it. Use this for a wallet that exists
+ * already, and `createWallet` for a new one, which needs no copy of the vault anywhere.
  *
  * The user is asked twice: to save the passkey, and to use it. Only the second shows that the
  * passkey can open the vault again, so nothing depends on it before that.
@@ -72,18 +85,30 @@ export async function addPasskey(
   const { appName, userName, rpId = location.hostname } = options;
   const exclude = vault.passkeys.filter((passkey) => passkey.rpId === rpId);
   const userId = hexToBytes(vault.id);
-  const created = await createPasskey({ rpId, appName, userName, userId, exclude });
+  const { passkey } = await createPasskey({ rpId, appName, userName, userId, exclude });
   try {
-    const { output } = await deriveKey(rpId, [created]);
-    const nonce = randomBytes(NONCE_LENGTH);
-    const cipher = xchacha20poly1305(sealingKey(vault, output), nonce);
-    const sealed = bytesToHex(concatBytes(nonce, cipher.encrypt(secret)));
-    const passkey: VaultPasskey = { ...created, rpId, createdAt: Date.now(), sealed };
-    return { ...vault, passkeys: [...vault.passkeys, passkey] };
+    const key = await deriveKey(rpId, [passkey]);
+    return withPasskey(vault, secret, key, { ...passkey, rpId, canRestore: false });
   } catch (error) {
-    await forgetPasskey(rpId, created.id);
+    await forgetPasskey(rpId, passkey.id);
     throw error;
   }
+}
+
+/** Encrypts the secret with a key that a passkey derived, and puts both into the vault. */
+export function withPasskey(
+  vault: Vault,
+  secret: Uint8Array,
+  key: DerivedKey,
+  passkey: Omit<VaultPasskey, "createdAt" | "sealed">,
+): Vault {
+  const nonce = randomBytes(NONCE_LENGTH);
+  const cipher = xchacha20poly1305(sealingKey(vault, key.output), nonce);
+  const sealed = bytesToHex(concatBytes(nonce, cipher.encrypt(secret)));
+  // Password managers may sync a passkey only after it was saved.
+  const isSynced = passkey.isSynced || key.isSynced;
+  const added: VaultPasskey = { ...passkey, isSynced, createdAt: Date.now(), sealed };
+  return { ...vault, passkeys: [...vault.passkeys, added] };
 }
 
 /** Returns the vault without a passkey. This does not undo what the passkey has opened before. */
@@ -127,11 +152,25 @@ export function mergeVaults(first: Vault, second: Vault): Vault {
   const removed = new Set([...first.removed, ...second.removed]);
   const passkeys = new Map<string, VaultPasskey>();
   for (const passkey of [...first.passkeys, ...second.passkeys]) {
-    if (!removed.has(passkey.id)) passkeys.set(passkey.id, passkey);
+    if (removed.has(passkey.id)) continue;
+    const known = passkeys.get(passkey.id);
+    passkeys.set(passkey.id, known ? mergePasskeys(known, passkey) : passkey);
   }
   // Two devices can each remove what the other kept. A wallet must stay possible to open.
   if (passkeys.size === 0) return first;
   return { ...first, passkeys: [...passkeys.values()], removed: [...removed] };
+}
+
+/** A device that restored the wallet knows less about the passkey than the one that made it. */
+function mergePasskeys(first: VaultPasskey, second: VaultPasskey): VaultPasskey {
+  return {
+    ...second,
+    transports: second.transports.length > 0 ? second.transports : first.transports,
+    provider: second.provider ?? first.provider,
+    isSynced: first.isSynced || second.isSynced,
+    createdAt: Math.min(first.createdAt, second.createdAt),
+    canRestore: first.canRestore || second.canRestore,
+  };
 }
 
 /** Reads a vault that was stored with `JSON.stringify`. */
@@ -151,7 +190,8 @@ export function parseVault(text: string): Vault {
 
 function parsePasskey(value: unknown): VaultPasskey {
   if (!isRecord(value)) throw invalidVault();
-  const { id, rpId, transports, provider, isSynced, createdAt, sealed } = value;
+  // Vaults from version 0.1 do not have the last one.
+  const { id, rpId, transports, provider, isSynced, createdAt, sealed, canRestore = false } = value;
   if (
     !isText(id) ||
     !/^[\w-]+$/.test(id) ||
@@ -161,11 +201,12 @@ function parsePasskey(value: unknown): VaultPasskey {
     !(provider === null || isText(provider)) ||
     typeof isSynced !== "boolean" ||
     typeof createdAt !== "number" ||
-    !isHex(sealed)
+    !isHex(sealed) ||
+    typeof canRestore !== "boolean"
   ) {
     throw invalidVault();
   }
-  return { id, rpId, transports, provider, isSynced, createdAt, sealed };
+  return { id, rpId, transports, provider, isSynced, createdAt, sealed, canRestore };
 }
 
 /**

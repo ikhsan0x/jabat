@@ -1,7 +1,7 @@
 {
   "name": "@jabat/passkey",
   "version": "0.1.1",
-  "description": "Crypto wallets that open with a fingerprint, with an encrypted backup.",
+  "description": "Crypto wallets that come from a passkey, and open with a fingerprint.",
   "keywords": [
     "wallet",
     "web3",

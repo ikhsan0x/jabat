@@ -8,6 +8,8 @@ export type PasskeyErrorCode =
   /** The device already has a passkey for this wallet. */
   | "already_added"
   | "invalid_vault"
+  /** The passkey opens a wallet, but only together with a copy of its vault. */
+  | "needs_backup"
   | "invalid_phrase"
   /** The user did not allow the app to store the backup. */
   | "cloud_denied"

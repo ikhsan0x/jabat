@@ -24,11 +24,16 @@ export class FingerprintReader {
     this.#id = id;
   }
 
-  static async addTo(page: Page): Promise<FingerprintReader> {
+  /** Passkeys of one that is not synced stay on the device, like those of Windows Hello. */
+  static async addTo(page: Page, { isSynced = true } = {}): Promise<FingerprintReader> {
     const session = await page.context().newCDPSession(page);
     await session.send("WebAuthn.enable");
     const { authenticatorId } = await session.send("WebAuthn.addVirtualAuthenticator", {
-      options: READER,
+      options: {
+        ...READER,
+        defaultBackupEligibility: isSynced,
+        defaultBackupState: isSynced,
+      },
     });
     return new FingerprintReader(session, authenticatorId);
   }
@@ -70,18 +75,35 @@ export function wantedToClose(wallet: Page): Promise<boolean> {
 }
 
 /** Opens the fingerprint wallet from the app, in a window with a fingerprint reader. */
-export async function openWallet(demo: Demo): Promise<{ wallet: Page; reader: FingerprintReader }> {
+export async function openWallet(
+  demo: Demo,
+  options?: { readonly isSynced: boolean },
+): Promise<{ wallet: Page; reader: FingerprintReader }> {
   const [wallet] = await Promise.all([
     demo.page.context().waitForEvent("page"),
     demo.dialog.getByRole("button", { name: /Fingerprint or face/ }).click(),
   ]);
-  const reader = await FingerprintReader.addTo(wallet);
+  const reader = await FingerprintReader.addTo(wallet, options);
   return { wallet, reader };
 }
 
 export async function createWallet(wallet: Page): Promise<void> {
-  await wallet.getByRole("button", { name: "Continue with Demo cloud" }).click();
   await wallet.getByRole("button", { name: "Create with fingerprint" }).click();
+}
+
+/** Saves a copy to the cloud with this name, and goes back to the overview. */
+export async function saveCopy(wallet: Page, cloud: string): Promise<void> {
+  await wallet.getByRole("button", { name: /^Backup/ }).click();
+  await wallet.getByRole("button", { name: `Save to ${cloud}` }).click();
+  await wallet.getByRole("button", { name: "Save again" }).waitFor();
+  await wallet.getByRole("button", { name: "Back" }).click();
+  await wallet.getByText(`In ${cloud}`).waitFor();
+}
+
+/** Asks the cloud for wallets, on a device that has none. */
+export async function lookInCloud(wallet: Page, cloud: string): Promise<void> {
+  await wallet.getByRole("button", { name: "Other ways" }).click();
+  await wallet.getByRole("button", { name: `Continue with ${cloud}` }).click();
 }
 
 export async function approveConnection(wallet: Page): Promise<void> {

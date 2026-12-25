@@ -1,17 +1,11 @@
-import {
-  fromRecoveryPhrase,
-  hasPasskeyFor,
-  newSecret,
-  openVault,
-  type Vault,
-} from "@jabat/passkey";
+import { fromRecoveryPhrase, hasPasskeyFor, openVault, type Vault } from "@jabat/passkey";
 import { type ReactElement, useState } from "react";
 import { cloud, isDemoCloud } from "./cloud.ts";
 import type { FingerprintWallet } from "./use-wallet.ts";
 
 type Step =
   | { readonly kind: "start" }
-  | { readonly kind: "create"; readonly isInCloud: boolean }
+  | { readonly kind: "other" }
   | { readonly kind: "found"; readonly vaults: readonly Vault[]; readonly isInCloud: boolean }
   /** The vault is open, but its passkeys belong to a domain that the wallet had before. */
   | {
@@ -32,7 +26,7 @@ interface WelcomeProps {
 
 /** Leads to a wallet on this device: a new one, one from the cloud, or one from a phrase. */
 export function Welcome({ wallet, movedVault }: WelcomeProps): ReactElement {
-  const { run, create, adopt, isBusy } = wallet;
+  const { run, create, restore, protect, adopt, isBusy } = wallet;
   const [step, setStep] = useState<Step>(
     movedVault ? { kind: "found", vaults: [movedVault], isInCloud: false } : START,
   );
@@ -41,11 +35,8 @@ export function Welcome({ wallet, movedVault }: WelcomeProps): ReactElement {
   const lookInCloud = async (): Promise<void> => {
     await cloud.connect();
     const vaults = await cloud.load();
-    setStep(
-      vaults.length > 0
-        ? { kind: "found", vaults, isInCloud: true }
-        : { kind: "create", isInCloud: true },
-    );
+    if (vaults.length === 0) throw new Error(`There is no wallet in ${cloud.name}.`);
+    setStep({ kind: "found", vaults, isInCloud: true });
   };
 
   const openFound = async (vault: Vault, isInCloud: boolean): Promise<void> => {
@@ -55,12 +46,14 @@ export function Welcome({ wallet, movedVault }: WelcomeProps): ReactElement {
     else setStep({ kind: "move", vault, secret, isInCloud });
   };
 
+  const goTo = (kind: "start" | "other" | "phrase") => (): void => setStep({ kind });
+
   const back = (
     <button
       type="button"
       className="jabat-button jabat-secondary"
       disabled={isBusy}
-      onClick={() => setStep(START)}
+      onClick={goTo("start")}
     >
       Back
     </button>
@@ -72,8 +65,46 @@ export function Welcome({ wallet, movedVault }: WelcomeProps): ReactElement {
         <section>
           <h2>Open or create your wallet</h2>
           <p>
-            Your fingerprint, face or screen lock takes the place of a password. {cloud.name} keeps
-            an encrypted copy that only you can open.
+            Your fingerprint, face or screen lock takes the place of a password. Your password
+            manager brings the wallet to your other devices.
+          </p>
+          <div className="actions">
+            <button
+              type="button"
+              className="jabat-button"
+              disabled={isBusy}
+              onClick={() => void run(create)}
+            >
+              Create with fingerprint
+            </button>
+            <button
+              type="button"
+              className="jabat-button jabat-secondary"
+              disabled={isBusy}
+              onClick={() => void run(restore)}
+            >
+              I have a wallet
+            </button>
+            <button
+              type="button"
+              className="jabat-button jabat-secondary"
+              disabled={isBusy}
+              onClick={goTo("other")}
+            >
+              Other ways
+            </button>
+          </div>
+          <p className="hint">
+            For a new wallet, your device asks twice: to save a passkey, and to check that it works.
+          </p>
+        </section>
+      );
+    case "other":
+      return (
+        <section>
+          <h2>Other ways to your wallet</h2>
+          <p>
+            For a wallet with a copy in {cloud.name}, or one whose recovery phrase you wrote down.
           </p>
           {isDemoCloud && (
             <p className="hint">
@@ -92,35 +123,10 @@ export function Welcome({ wallet, movedVault }: WelcomeProps): ReactElement {
             <button
               type="button"
               className="jabat-button jabat-secondary"
-              onClick={() => setStep({ kind: "create", isInCloud: false })}
-            >
-              Create without a cloud
-            </button>
-            <button
-              type="button"
-              className="jabat-button jabat-secondary"
-              onClick={() => setStep({ kind: "phrase" })}
+              disabled={isBusy}
+              onClick={goTo("phrase")}
             >
               Use a recovery phrase
-            </button>
-          </div>
-        </section>
-      );
-    case "create":
-      return (
-        <section>
-          <h2>Create your wallet</h2>
-          <p>
-            Your device asks twice: first to save a passkey, then to check that it opens the wallet.
-          </p>
-          <div className="actions">
-            <button
-              type="button"
-              className="jabat-button"
-              disabled={isBusy}
-              onClick={() => void run(() => create(newSecret(), step))}
-            >
-              Create with fingerprint
             </button>
             {back}
           </div>
@@ -145,14 +151,6 @@ export function Welcome({ wallet, movedVault }: WelcomeProps): ReactElement {
                   : "Open with fingerprint"}
               </button>
             ))}
-            <button
-              type="button"
-              className="jabat-button jabat-secondary"
-              disabled={isBusy}
-              onClick={() => setStep({ kind: "create", isInCloud: step.isInCloud })}
-            >
-              Create another wallet
-            </button>
             {back}
           </div>
         </section>
@@ -182,7 +180,7 @@ export function Welcome({ wallet, movedVault }: WelcomeProps): ReactElement {
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            void run(() => create(fromRecoveryPhrase(phrase), { isInCloud: false }));
+            void run(() => protect(fromRecoveryPhrase(phrase)));
           }}
         >
           <h2>Use a recovery phrase</h2>

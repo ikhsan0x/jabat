@@ -19,6 +19,13 @@ export class FakePasswordManager {
   /** Domains that list other domains as related. */
   readonly related: Map<string, string[]> = new Map();
   canDeriveKeys = true;
+  /** Whether a new passkey says at once what it derives, as only some do. */
+  isEager = false;
+  /** What every passkey derives, for those that are broken. */
+  output: Uint8Array | null = null;
+  checksUser = true;
+  /** The passkey that the user takes when they can choose from all. */
+  choice = 0;
   isSynced = true;
   /** How many questions the user answers before they give up. */
   patience: number = Number.POSITIVE_INFINITY;
@@ -58,13 +65,15 @@ export class FakePasswordManager {
     const old = this.passkeys.findIndex((item) => item.rpId === rpId && item.userId === userId);
     if (old >= 0) this.passkeys.splice(old, 1);
     const id = base64urlnopad.encode(randomBytes(16));
-    this.passkeys.push({ id, rpId, userId, key: randomBytes(32) });
-    const flags = Uint8Array.of(this.isSynced ? 0x5d : 0x45);
-    const data = concatBytes(new Uint8Array(32), flags, new Uint8Array(4), GOOGLE);
+    const passkey = { id, rpId, userId, key: randomBytes(32) };
+    this.passkeys.push(passkey);
+    const data = concatBytes(this.#describe(0x40), GOOGLE);
+    const { canDeriveKeys: enabled } = this;
+    const results = this.isEager ? this.#derive(passkey, publicKey) : undefined;
     return {
       id,
       response: { getAuthenticatorData: () => data.buffer, getTransports: () => ["internal"] },
-      getClientExtensionResults: () => ({ prf: { enabled: this.canDeriveKeys } }),
+      getClientExtensionResults: () => ({ prf: { enabled, ...(results && { results }) } }),
     };
   };
 
@@ -72,16 +81,34 @@ export class FakePasswordManager {
     const rpId = publicKey?.rpId ?? location.hostname;
     this.#ask(rpId);
     const allowed = publicKey?.allowCredentials?.map(({ id }) => encode(id)) ?? [];
-    const passkey = this.passkeys.find((item) => item.rpId === rpId && allowed.includes(item.id));
+    const own = this.passkeys.filter((item) => item.rpId === rpId);
+    const isFree = allowed.length === 0;
+    const passkey = isFree ? own[this.choice] : own.find(({ id }) => allowed.includes(id));
     if (!passkey) return fail("NotAllowedError");
-    const input = publicKey?.extensions?.prf?.eval?.first as Uint8Array;
-    const salt = sha256(concatBytes(utf8ToBytes("WebAuthn PRF\0"), input));
-    const first = hmac(sha256, passkey.key, salt).slice().buffer;
+    const results = this.#derive(passkey, publicKey);
     return {
       id: passkey.id,
-      getClientExtensionResults: () => (this.canDeriveKeys ? { prf: { results: { first } } } : {}),
+      authenticatorAttachment: "platform",
+      response: {
+        authenticatorData: this.#describe(0).buffer,
+        // Only certain if the user chose from all passkeys.
+        userHandle: isFree ? decode(passkey.userId).buffer : null,
+      },
+      getClientExtensionResults: () => (this.canDeriveKeys ? { prf: { results } } : {}),
     };
   };
+
+  #derive({ key }: StoredPasskey, options?: PrfOptions): { first: ArrayBuffer } {
+    const input = options?.extensions?.prf?.eval?.first as Uint8Array;
+    const salt = sha256(concatBytes(utf8ToBytes("WebAuthn PRF\0"), input));
+    return { first: (this.output ?? hmac(sha256, key, salt)).slice().buffer as ArrayBuffer };
+  }
+
+  /** The authenticator data: a hash of the domain, the flags, and a counter. */
+  #describe(extra: number): Uint8Array<ArrayBuffer> {
+    const flags = 0x01 | (this.checksUser ? 0x04 : 0) | (this.isSynced ? 0x18 : 0) | extra;
+    return concatBytes(new Uint8Array(32), Uint8Array.of(flags), new Uint8Array(4)).slice();
+  }
 
   #ask(rpId: string): void {
     const { hostname } = location;
@@ -94,6 +121,12 @@ export class FakePasswordManager {
 
 function fail(name: string): never {
   throw new DOMException("As browsers do", name);
+}
+
+type PrfOptions = Pick<PublicKeyCredentialRequestOptions, "extensions">;
+
+function decode(text: string): Uint8Array<ArrayBuffer> {
+  return new Uint8Array(base64urlnopad.decode(text));
 }
 
 function encode(bytes: BufferSource): string {

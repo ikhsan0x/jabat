@@ -554,7 +554,7 @@ function ActivityList(): ReactElement {
 }
 
 const PAGES: readonly { page: PasskeyWalletPage; name: string; note: string }[] = [
-  { page: "backup", name: "Backup", note: "Keep a copy in your cloud" },
+  { page: "backup", name: "Backup", note: "How to get your wallet back" },
   { page: "phrase", name: "Recovery phrase", note: "Twelve words to write down" },
   { page: "passkeys", name: "Passkeys", note: "Add a device, or remove one" },
 ];

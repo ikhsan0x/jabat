@@ -7,6 +7,7 @@ const PRF_INPUT = utf8ToBytes("jabat/passkey/1");
 const TIMEOUT_MS = 5 * 60_000;
 
 /** Flags of the authenticator data, whose layout is fixed by the WebAuthn standard. */
+const FLAG_USER_VERIFIED = 0x04;
 const FLAG_BACKED_UP = 0x10;
 const FLAGS_OFFSET = 32;
 const AAGUID_OFFSET = 37;
@@ -60,8 +61,14 @@ export async function isPasskeySupported(): Promise<boolean> {
   }
 }
 
+export interface NewPasskey {
+  readonly passkey: CreatedPasskey;
+  /** What it derives. Many password managers tell only once the passkey is used. */
+  readonly output: Uint8Array | null;
+}
+
 /** Asks the user to save a new passkey. */
-export async function createPasskey(options: CreatePasskeyOptions): Promise<CreatedPasskey> {
+export async function createPasskey(options: CreatePasskeyOptions): Promise<NewPasskey> {
   const { rpId, appName, userName, userId, exclude } = options;
   const credential = await ask((signal) =>
     navigator.credentials.create({
@@ -77,12 +84,13 @@ export async function createPasskey(options: CreatePasskeyOptions): Promise<Crea
         ],
         authenticatorSelection: { residentKey: "required", userVerification: "required" },
         excludeCredentials: exclude.map(toCredentialDescriptor),
-        extensions: { prf: {} },
+        extensions: { prf: { eval: { first: copy(PRF_INPUT) } } },
         timeout: TIMEOUT_MS,
       },
     }),
   );
-  if (credential.getClientExtensionResults().prf?.enabled === false) {
+  const { prf } = credential.getClientExtensionResults();
+  if (prf?.enabled === false) {
     await forgetPasskey(rpId, credential.id);
     throw unsupported();
   }
@@ -91,12 +99,13 @@ export async function createPasskey(options: CreatePasskeyOptions): Promise<Crea
   const aaguid = Array.from(data.subarray(AAGUID_OFFSET, AAGUID_OFFSET + 16), (byte) =>
     byte.toString(16).padStart(2, "0"),
   ).join("");
-  return {
+  const passkey = {
     id: credential.id,
     transports: response.getTransports(),
     provider: PROVIDERS.get(aaguid) ?? null,
-    isSynced: ((data[FLAGS_OFFSET] ?? 0) & FLAG_BACKED_UP) !== 0,
+    isSynced: hasFlag(data, FLAG_BACKED_UP),
   };
+  return { passkey, output: prf?.results ? copyOf(prf.results.first) : null };
 }
 
 export interface DerivedKey {
@@ -104,9 +113,18 @@ export interface DerivedKey {
   readonly id: string;
   /** 32 bytes that are the same every time, and that nothing else can compute. */
   readonly output: Uint8Array;
+  /** The user id that the passkey was made with. Always there if the user could choose any passkey. */
+  readonly userId: Uint8Array | null;
+  /** Whether other devices of the user have the passkey by now. */
+  readonly isSynced: boolean;
+  /** Whether it is on this device, and not on a security key or a phone. */
+  readonly isOnDevice: boolean;
 }
 
-/** Asks the user for one of the passkeys, and lets it derive its key. */
+/**
+ * Asks the user for one of the passkeys, and lets it derive its key. Without a list, the user chooses
+ * from all of their passkeys for the domain.
+ */
 export async function deriveKey(
   rpId: string,
   passkeys: readonly PasskeyDescriptor[],
@@ -125,8 +143,17 @@ export async function deriveKey(
     }),
   );
   const output = credential.getClientExtensionResults().prf?.results?.first;
-  if (!output) throw unsupported();
-  return { id: credential.id, output: new Uint8Array(output as ArrayBuffer) };
+  const { authenticatorData, userHandle } = credential.response as AuthenticatorAssertionResponse;
+  const data = new Uint8Array(authenticatorData);
+  // Some authenticators have another key for when nobody was checked. That would be another wallet.
+  if (!output || !hasFlag(data, FLAG_USER_VERIFIED)) throw unsupported();
+  return {
+    id: credential.id,
+    output: copyOf(output),
+    userId: userHandle && userHandle.byteLength > 0 ? copyOf(userHandle) : null,
+    isSynced: hasFlag(data, FLAG_BACKED_UP),
+    isOnDevice: credential.authenticatorAttachment === "platform",
+  };
 }
 
 /** Tells the password manager to drop a passkey that opens nothing. Best effort. */
@@ -174,7 +201,7 @@ function toPasskeyError(cause: unknown): PasskeyError {
   }
 }
 
-function unsupported(): PasskeyError {
+export function unsupported(): PasskeyError {
   return new PasskeyError("unsupported", "This passkey cannot derive keys");
 }
 
@@ -187,6 +214,16 @@ function toCredentialDescriptor({
     id: copy(base64urlnopad.decode(id)),
     transports: transports as AuthenticatorTransport[],
   };
+}
+
+function hasFlag(authenticatorData: Uint8Array, flag: number): boolean {
+  return ((authenticatorData[FLAGS_OFFSET] ?? 0) & flag) !== 0;
+}
+
+function copyOf(source: BufferSource): Uint8Array {
+  return source instanceof ArrayBuffer
+    ? new Uint8Array(source.slice())
+    : new Uint8Array(source.buffer, source.byteOffset, source.byteLength).slice();
 }
 
 /** WebAuthn wants bytes that nothing else shares. */

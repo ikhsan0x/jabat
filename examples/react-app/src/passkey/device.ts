@@ -12,6 +12,18 @@ export interface DeviceRecord {
 
 const KEY = "jabat-passkey-wallet";
 
+/** Whether the password manager alone brings the wallet back on the user's other devices. */
+export function isInPasskey({ vault }: DeviceRecord): boolean {
+  const { hostname } = location;
+  return vault.passkeys.some(
+    ({ canRestore, isSynced, rpId }) => canRestore && isSynced && rpId === hostname,
+  );
+}
+
+export function isBackedUp(record: DeviceRecord): boolean {
+  return record.isInCloud || record.hasPhrase || isInPasskey(record);
+}
+
 export function readRecord(): DeviceRecord | null {
   try {
     const record = JSON.parse(localStorage.getItem(KEY) ?? "null") as DeviceRecord | null;

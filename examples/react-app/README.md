@@ -21,7 +21,8 @@ The balance and the transactions come from free public endpoints, which are list
 
 ## Google Drive
 
-Without a client id, the fingerprint wallet keeps its backup in a stand-in, which is only in the same browser.
+The fingerprint wallet needs no cloud, because its passkey brings it back. It can keep a copy there, for people who add
+more passkeys. Without a client id, that goes into a stand-in, which is only in the same browser.
 To use Google Drive, [create a client id](../../packages/passkey/README.md#set-up-google-drive), and start the demo or the
 build with it. It is public anyway, so it is no secret:
 

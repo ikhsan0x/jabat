@@ -7,17 +7,21 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { GOOGLE_URL } from "../ports.ts";
 import { serveSite } from "../serve-site.ts";
-import { addressOf, FingerprintReader } from "../support/fingerprint.ts";
+import {
+  addressOf,
+  createWallet,
+  FingerprintReader,
+  lookInCloud,
+  saveCopy,
+} from "../support/fingerprint.ts";
 import { GoogleAccount } from "../support/google.ts";
 import { expect, test } from "../support/test.ts";
 
-const openWith = (page: Page): Promise<void> =>
-  page.getByRole("button", { name: "Continue with Google Drive" }).click();
+const openWith = (page: Page): Promise<void> => lookInCloud(page, "Google Drive");
 
 const createWithGoogle = async (page: Page): Promise<string> => {
-  await openWith(page);
-  await page.getByRole("button", { name: "Create with fingerprint" }).click();
-  await expect(page.getByText("In Google Drive")).toBeVisible();
+  await createWallet(page);
+  await saveCopy(page, "Google Drive");
   return addressOf(page);
 };
 

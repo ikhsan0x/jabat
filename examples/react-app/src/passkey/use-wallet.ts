@@ -1,11 +1,14 @@
 import {
   addPasskey,
   createVault,
+  createWallet,
   hasPasskeyFor,
   openVault,
   PasskeyError,
   type PasskeyErrorCode,
+  type PasskeyWallet,
   removePasskey,
+  restoreWallet,
   type Vault,
 } from "@jabat/passkey";
 import { useCallback, useRef, useState } from "react";
@@ -26,8 +29,12 @@ export interface FingerprintWallet {
   readonly problem: string | null;
   /** Does one thing at a time, and reports what goes wrong. Returns `null` in that case. */
   run<T>(task: () => Promise<T>): Promise<T | null>;
-  /** Makes a wallet from the secret, protected by a new passkey. */
-  create(secret: Uint8Array, options: { readonly isInCloud: boolean }): Promise<void>;
+  /** Makes a wallet from a new passkey, which is its backup as well. */
+  create(): Promise<void>;
+  /** Brings back a wallet that was made like that, also on another device. */
+  restore(): Promise<void>;
+  /** Protects a wallet that exists already with a new passkey. */
+  protect(secret: Uint8Array): Promise<void>;
   /** Takes over a vault from somewhere else. Adds a passkey if it has none for this domain. */
   adopt(vault: Vault, secret: Uint8Array, options: { readonly isInCloud: boolean }): Promise<void>;
   /** Asks for the fingerprint, and lends the secret to the task. */
@@ -98,6 +105,13 @@ export function useFingerprintWallet(): FingerprintWallet {
     userName: `Test wallet ${shorten(address)}`,
   });
 
+  const keep = ({ vault, secret }: PasskeyWallet): void => {
+    const { address } = accountOf(secret);
+    secret.fill(0);
+    update({ vault, address, isInCloud: false, hasPhrase: false });
+    setIsUnlocked(true);
+  };
+
   return {
     record,
     isBusy,
@@ -106,13 +120,15 @@ export function useFingerprintWallet(): FingerprintWallet {
     run,
     unlock,
     saveToCloud,
-    create: async (secret, { isInCloud }) => {
+    create: async () => {
+      // The wallet has no address before the passkey is there, so its name is the date.
+      const date = new Date().toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+      keep(await createWallet({ appName: APP_NAME, userName: `Test wallet, ${date}` }));
+    },
+    restore: async () => keep(await restoreWallet()),
+    protect: async (secret) => {
       const { address } = accountOf(secret);
-      const vault = await createVault(secret, nameFor(address));
-      // Stored here first, so that nothing is lost if the cloud fails.
-      update({ vault, address, isInCloud: false, hasPhrase: false });
-      setIsUnlocked(true);
-      if (isInCloud) await saveToCloud();
+      keep({ vault: await createVault(secret, nameFor(address)), secret });
     },
     adopt: async (vault, secret, { isInCloud }) => {
       const { address } = accountOf(secret);
@@ -143,6 +159,7 @@ const EXPLANATIONS: Readonly<Record<PasskeyErrorCode, string>> = {
   wrong_domain: "Your passkey belongs to another address, and this browser cannot use it here.",
   already_added: "This device has a passkey for the wallet already.",
   invalid_vault: "This backup does not belong to the passkey.",
+  needs_backup: `This passkey was added to a wallet later, so it also needs the copy in ${cloud.name}. Choose “Other ways”.`,
   invalid_phrase: "This is not a valid recovery phrase. Check the spelling and the order.",
   cloud_denied: `The wallet needs access to ${cloud.name} to keep a backup there.`,
   cloud_error: `${cloud.name} could not be reached. Your wallet is safe on this device.`,
