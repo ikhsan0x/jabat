@@ -159,7 +159,8 @@ test("still opens the wallet when the browser blocks windows", async ({ page }) 
   await block(true);
   await demo.dialog.getByRole("button", { name: /Fingerprint or face/ }).click();
   const proceed = demo.dialog.getByRole("button", { name: "Continue" });
-  await proceed.waitFor();
+  // It is there before the link is, and Jabat tries to open the window only once it has that.
+  await expect(proceed).toBeEnabled();
   await block(false);
   const [wallet] = await Promise.all([page.context().waitForEvent("page"), proceed.click()]);
   await FingerprintReader.addTo(wallet);
