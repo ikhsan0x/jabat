@@ -229,8 +229,9 @@ describe("networks", () => {
     fireEvent.click(button(/^OP Mainnet/));
     expect(await screen.findByRole("button", { name: /now OP Mainnet$/ })).toBeDefined();
     expect(screen.getByRole("dialog", { name: "Account" })).toBeDefined();
-    // There is nothing to set for a phone wallet.
-    expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
+    // A phone wallet has no settings of its own.
+    fireEvent.click(button("Settings"));
+    expect(screen.queryByRole("button", { name: /^(Backup|Passkeys)/ })).toBeNull();
   });
 
   it("are not offered if the app uses only one", async () => {

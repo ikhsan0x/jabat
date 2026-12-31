@@ -1,6 +1,12 @@
 /* Override these variables to match your app. In a layer, so that your own values always win. */
 @layer jabat {
   :root {
+    --jabat-radius: 12px;
+    --jabat-font: inherit;
+  }
+
+  :root,
+  [data-jabat-theme="light"] {
     --jabat-accent: #14161b;
     --jabat-accent-text: #ffffff;
     --jabat-surface: #ffffff;
@@ -11,8 +17,6 @@
     --jabat-hover: #e9ebf0;
     --jabat-good: #17764f;
     --jabat-bad: #c0322b;
-    --jabat-radius: 12px;
-    --jabat-font: inherit;
   }
 
   /* Follows the `color-scheme` of the page, so the modal is only dark where the page is. */
@@ -29,6 +33,82 @@
       --jabat-good: light-dark(#17764f, #6fd3a6);
       --jabat-bad: light-dark(#c0322b, #ff9a90);
     }
+  }
+
+  /* The themes, for the windows only. Each sets every colour, so they win over yours on :root. Values
+     that you set on .jabat-dialog win over the themes. */
+  [data-jabat-theme="light"] {
+    color-scheme: light;
+  }
+
+  [data-jabat-theme="dark"] {
+    color-scheme: dark;
+    --jabat-accent: #f2f3f5;
+    --jabat-accent-text: #14161b;
+    --jabat-surface: #1d2026;
+    --jabat-tint: #16181d;
+    --jabat-text: #f2f3f5;
+    --jabat-muted: #a4aab8;
+    --jabat-border: #343944;
+    --jabat-hover: #2a2e37;
+    --jabat-good: #6fd3a6;
+    --jabat-bad: #ff9a90;
+  }
+
+  [data-jabat-theme="midnight"] {
+    color-scheme: dark;
+    --jabat-accent: #7db4ff;
+    --jabat-accent-text: #04101f;
+    --jabat-surface: #000000;
+    --jabat-tint: #0b0e14;
+    --jabat-text: #e9eef7;
+    --jabat-muted: #98a3b8;
+    --jabat-border: #262d3a;
+    --jabat-hover: #171c26;
+    --jabat-good: #5fd6a0;
+    --jabat-bad: #ff9a90;
+  }
+
+  [data-jabat-theme="sogan"] {
+    color-scheme: light;
+    --jabat-accent: #7a4519;
+    --jabat-accent-text: #fff8ea;
+    --jabat-surface: #fbf4e6;
+    --jabat-tint: #f4e9d3;
+    --jabat-text: #3a2414;
+    --jabat-muted: #6b4a33;
+    --jabat-border: #e2d0b1;
+    --jabat-hover: #ecdcc0;
+    --jabat-good: #2a6432;
+    --jabat-bad: #a8281d;
+  }
+
+  [data-jabat-theme="rimba"] {
+    color-scheme: dark;
+    --jabat-accent: #a8dd8c;
+    --jabat-accent-text: #0d2013;
+    --jabat-surface: #10241b;
+    --jabat-tint: #0b1b14;
+    --jabat-text: #e8f3ea;
+    --jabat-muted: #a3bcab;
+    --jabat-border: #2a4a3a;
+    --jabat-hover: #1b3629;
+    --jabat-good: #7fdca4;
+    --jabat-bad: #ffa394;
+  }
+
+  [data-jabat-theme="senja"] {
+    color-scheme: dark;
+    --jabat-accent: #ff9d5c;
+    --jabat-accent-text: #2a1206;
+    --jabat-surface: #241a38;
+    --jabat-tint: #1b132c;
+    --jabat-text: #f5edfb;
+    --jabat-muted: #b9a9cf;
+    --jabat-border: #453560;
+    --jabat-hover: #34264f;
+    --jabat-good: #7ddcb0;
+    --jabat-bad: #ff9fb0;
   }
 }
 
@@ -455,6 +535,11 @@
   padding-bottom: 28px;
 }
 
+/* As many themes next to each other as there is room for. */
+.jabat-detail .jabat-settings {
+  grid-template-columns: minmax(0, 360px);
+}
+
 .jabat-pane > .jabat-tile,
 .jabat-handshake .jabat-tile {
   width: 64px;
@@ -689,6 +774,11 @@ button.jabat-short-address:hover {
   padding-top: 8px;
 }
 
+.jabat-page > .jabat-group:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
 .jabat-page .jabat-group + .jabat-group {
   margin-top: 8px;
 }
@@ -758,6 +848,87 @@ a.jabat-row {
 
 .jabat-receive .jabat-qr {
   width: 220px;
+}
+
+/* The themes, each with a tiny window in its colours */
+
+.jabat-themes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  gap: 4px;
+  width: 100%;
+}
+
+.jabat-theme {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: var(--jabat-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.jabat-theme:hover {
+  background: var(--jabat-hover);
+}
+
+.jabat-preview {
+  display: flex;
+  height: 48px;
+  overflow: hidden;
+  border: 1px solid var(--jabat-border);
+  border-radius: 8px;
+}
+
+.jabat-theme[aria-pressed="true"] .jabat-preview {
+  outline: 2px solid var(--jabat-text);
+  outline-offset: 1px;
+}
+
+.jabat-preview span {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  gap: 5px;
+  padding: 0 8px;
+  background: var(--jabat-surface);
+}
+
+.jabat-preview i,
+.jabat-preview b {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--jabat-text);
+}
+
+.jabat-preview i + i {
+  width: 65%;
+  background: var(--jabat-muted);
+}
+
+.jabat-preview b {
+  height: 10px;
+  border-radius: 4px;
+  background: var(--jabat-accent);
+}
+
+/* In the corner of the tiny window, so that nothing moves when the user chooses. */
+.jabat-theme .jabat-glyph {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  width: 10px;
+  height: 10px;
+  padding: 4px;
+  border-radius: 50%;
+  background: var(--jabat-text);
+  color: var(--jabat-surface);
+  stroke-width: 2.5;
 }
 
 /* Sending something */
@@ -863,7 +1034,8 @@ a.jabat-row {
 .jabat-action-tile:focus-visible,
 .jabat-link:focus-visible,
 .jabat-row:focus-visible,
-.jabat-search:focus-visible {
+.jabat-search:focus-visible,
+.jabat-theme:focus-visible {
   outline: 2px solid var(--jabat-text);
   outline-offset: 2px;
 }
@@ -954,6 +1126,15 @@ a.jabat-row {
   }
 
   .jabat-action-tile {
+    font-size: 12px;
+  }
+
+  .jabat-themes {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .jabat-theme {
+    padding-inline: 1px;
     font-size: 12px;
   }
 }

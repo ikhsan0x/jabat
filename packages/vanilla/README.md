@@ -9,7 +9,7 @@ See it on a [page without a build](https://jabat.kevincode.space/vanilla/).
 
 ## With a script tag
 
-`jabat.global.js` is one file with everything in it, about 215 kB compressed. The list of known tokens and their icons
+`jabat.global.js` is one file with everything in it, about 220 kB compressed. The list of known tokens and their icons
 make up a quarter of that. The file puts `Jabat` into the page:
 
 ```html
@@ -147,4 +147,16 @@ The styles come with the code, and need no exception in a content security polic
   --jabat-accent: #0f5bd7;
   --jabat-accent-text: #ffffff;
 }
+```
+
+Users can also choose a [theme](https://github.com/ikhsan0x/jabat/tree/main/packages/react#themes) for the windows. Pass
+`theme` to `createJabat` to start with another one, or to offer fewer:
+
+```js
+const jabat = createJabat({
+  relayUrl: "wss://relay.example.com",
+  metadata: { name: "My app", url: location.origin },
+  chains: ["eip155:1"],
+  theme: { default: "midnight", choices: ["auto", "midnight", "senja"] },
+});
 ```

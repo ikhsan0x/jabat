@@ -6,13 +6,14 @@ import { Dialog } from "./dialog.tsx";
 import { Glyph, type GlyphName } from "./glyphs.tsx";
 import { explorerLink, type Network, showAddress } from "./networks/network.ts";
 import { NetworkTile } from "./networks/network-tile.tsx";
-import { Row, shorten, Tile, useCopy } from "./parts.tsx";
+import { Row, SettingsButton, shorten, Tile, useCopy } from "./parts.tsx";
 import type { PasskeyWalletPage } from "./passkey-wallet.ts";
 import { useJabat, useJabatStore } from "./provider.tsx";
 import { QrCode } from "./qr-code.tsx";
 import { parseAccount } from "./selection.ts";
 import { SendPane, TokenRow } from "./send-pane.tsx";
 import { SignInPane } from "./sign-in-pane.tsx";
+import { ThemePicker } from "./theme-picker.tsx";
 import { TokenTile } from "./tokens/token-tile.tsx";
 import type { Token } from "./tokens/tokens.ts";
 import type { Balance } from "./use-balance.ts";
@@ -54,7 +55,7 @@ interface AccountDialogProps {
 /** Everything about the connection that the user can see and change. */
 export function AccountDialog({ start, balance, onClose }: AccountDialogProps): ReactElement {
   const { passkeyWallet, walletWindow, signInStatus, chainId } = useJabat();
-  const { config, networkOf } = useJabatStore();
+  const { config, networkOf, theme } = useJabatStore();
   const [chosen, setView] = useState(start);
   const tokens = useTokens();
   const send = useSend();
@@ -95,15 +96,8 @@ export function AccountDialog({ start, balance, onClose }: AccountDialogProps): 
       }
       end={
         view === "account" &&
-        (passkeyWallet !== null || signInStatus === "signed-in") && (
-          <button
-            type="button"
-            className="jabat-icon-button"
-            aria-label="Settings"
-            onClick={() => setView("settings")}
-          >
-            <Glyph name="settings" />
-          </button>
+        (passkeyWallet !== null || signInStatus === "signed-in" || theme.choices.length > 0) && (
+          <SettingsButton onClick={() => setView("settings")} />
         )
       }
     >
@@ -565,7 +559,7 @@ const PAGES: readonly { page: PasskeyWalletPage; name: string; note: string }[] 
 /** What people rarely need. */
 function Settings({ onDone }: { readonly onDone: () => void }): ReactElement {
   const { passkeyWallet, signInStatus, openPasskeyWallet, signOut } = useJabat();
-  const { metadata } = useJabatStore().config;
+  const { config, theme } = useJabatStore();
   return (
     <div className="jabat-page">
       {/* The wallet does all of it, so the app never sees a key. */}
@@ -576,12 +570,17 @@ function Settings({ onDone }: { readonly onDone: () => void }): ReactElement {
       {signInStatus === "signed-in" && (
         <Row
           name="Sign out"
-          note={`Leave ${metadata.name}, but stay connected`}
+          note={`Leave ${config.metadata.name}, but stay connected`}
           onClick={() => {
             signOut();
             onDone();
           }}
         />
+      )}
+      {theme.choices.length > 0 && (
+        <Group title="Theme">
+          <ThemePicker />
+        </Group>
       )}
     </div>
   );

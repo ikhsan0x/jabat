@@ -13,6 +13,7 @@ export {
 export type { SignInConfig, SignInStatus } from "./sign-in.ts";
 export type { SessionStorage } from "./storage.ts";
 export type { ConnectionState, JabatConfig, JabatState, WalletWindow } from "./store.ts";
+export type { Theme, ThemeConfig } from "./theme.ts";
 export type { Token, TokenConfig } from "./tokens/tokens.ts";
 export { type Balance, useBalance } from "./use-balance.ts";
 export { useName } from "./use-name.ts";

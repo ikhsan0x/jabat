@@ -79,15 +79,22 @@ export class ConnectionMemory {
 
   /** Calls the handler when another tab changes the connection. Returns a function to stop. */
   watch(onChange: () => void): () => void {
-    const handleStorage = (event: StorageEvent): void => {
-      // The key is null when the whole storage was cleared.
-      if (event.storageArea === this.#storage && (event.key === KEY || event.key === null)) {
-        onChange();
-      }
-    };
-    window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
+    return watchStorage(this.#storage, KEY, onChange);
   }
+}
+
+/** Calls the handler when another tab changes the value. Returns a function to stop. */
+export function watchStorage(
+  storage: SessionStorage | null,
+  key: string,
+  onChange: () => void,
+): () => void {
+  const handleStorage = (event: StorageEvent): void => {
+    // The key is null when the whole storage was cleared.
+    if (event.storageArea === storage && (event.key === key || event.key === null)) onChange();
+  };
+  window.addEventListener("storage", handleStorage);
+  return () => window.removeEventListener("storage", handleStorage);
 }
 
 /** Returns the `localStorage` of the browser, if there is one that can be used. */

@@ -36,6 +36,7 @@ import {
   type SavedConnection,
   type SessionStorage,
 } from "./storage.ts";
+import { type ThemeConfig, ThemeSetting } from "./theme.ts";
 import type { Holding } from "./tokens/tokens.ts";
 
 export interface JabatConfig {
@@ -61,11 +62,13 @@ export interface JabatConfig {
     /** Whether the account window can send tokens. Defaults to `true`. */
     readonly send?: boolean;
   };
+  /** What the windows look like, and what the user can make of that. */
+  readonly theme?: ThemeConfig;
   /** A wallet to offer that opens with a fingerprint. Without it, the modal offers none. */
   readonly passkeyWallet?: PasskeyWallet;
   /**
-   * Where to remember the connection, so that it survives a reload. Defaults to `localStorage`.
-   * Use `null` to forget it with the page.
+   * Where to remember the connection and the theme, so that they survive a reload. Defaults to
+   * `localStorage`. Use `null` to forget them with the page.
    *
    * It holds the key of the session: a script that can read it can send requests to the wallet.
    */
@@ -181,6 +184,8 @@ export class JabatStore {
   readonly usesSolana: boolean;
   /** What accounts had of the tokens when that was last asked, by CAIP-10 id. */
   readonly holdings: Map<string, readonly Holding[]> = new Map();
+  /** The look of the windows. Not a part of the state, because it is of no use to the app. */
+  readonly theme: ThemeSetting;
   readonly #memory: ConnectionMemory;
   readonly #activity: ActivityLog;
   readonly #signIn: SignInTracker;
@@ -199,6 +204,7 @@ export class JabatStore {
   constructor(config: JabatConfig) {
     this.config = config;
     const storage = config.storage === undefined ? defaultStorage() : config.storage;
+    this.theme = new ThemeSetting(storage, config.theme);
     this.#memory = new ConnectionMemory(storage);
     this.#activity = new ActivityLog(
       storage,
@@ -241,6 +247,7 @@ export class JabatStore {
    * Returns a function that lets go of everything, without ending the session.
    */
   start(): () => void {
+    const stopTheme = this.theme.start();
     const stopActivity = this.#activity.start();
     this.#restore();
     const stopWatchingStorage = this.#memory.watch(() => this.#followOtherTab());
@@ -259,6 +266,7 @@ export class JabatStore {
       stopWatchingStorage();
       stopWatchingWallets();
       stopActivity();
+      stopTheme();
       this.#letGo();
     };
   }

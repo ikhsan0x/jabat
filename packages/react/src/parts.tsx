@@ -81,6 +81,26 @@ export function CopyButton({ value, label }: CopyButtonProps): ReactElement {
   );
 }
 
+interface SettingsButtonProps {
+  /** Leave it out if the button leads to another page, instead of showing something here. */
+  readonly isOpen?: boolean;
+  readonly onClick: () => void;
+}
+
+export function SettingsButton({ isOpen, onClick }: SettingsButtonProps): ReactElement {
+  return (
+    <button
+      type="button"
+      className="jabat-icon-button"
+      aria-label="Settings"
+      aria-expanded={isOpen}
+      onClick={onClick}
+    >
+      <Glyph name="settings" />
+    </button>
+  );
+}
+
 export function shorten(address: string): string {
   // The first four are the same for everyone on Kisinode, like the first two on Ethereum.
   const start = /^kisi.{33}$/.test(address) ? 8 : 6;
