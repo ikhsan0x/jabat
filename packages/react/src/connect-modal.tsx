@@ -133,6 +133,11 @@ function ConnectDialog({ onClose }: { readonly onClose: () => void }): ReactElem
   );
 }
 
+/** Whether the wallet is a website, which nobody has to install. */
+function isWebsite(wallet: ExtensionWallet): boolean {
+  return "provider" in wallet && wallet.provider.isKisinode === true;
+}
+
 interface WalletListProps {
   readonly installed: readonly ExtensionWallet[];
   readonly suggestions: readonly SuggestedWallet[];
@@ -150,7 +155,7 @@ function WalletList({
   const [query, setQuery] = useState("");
   const matches = ({ name }: { readonly name: string }): boolean =>
     name.toLowerCase().includes(query.trim().toLowerCase());
-  const shownInstalled = installed.filter(matches);
+  const shownInstalled = installed.filter((wallet) => matches(wallet) && !isWebsite(wallet));
   const shownSuggestions = suggestions.filter(matches);
   const isEmpty = shownInstalled.length === 0 && shownSuggestions.length === 0;
   const toSuggestion = (wallet: SuggestedWallet, action: string): ReactElement => (
@@ -187,6 +192,16 @@ function WalletList({
             onClick={() => onChoose(PASSKEY)}
           />
         )}
+        {installed.filter(isWebsite).map((wallet) => (
+          <Row
+            key={wallet.id}
+            tile={<Tile {...wallet} />}
+            name={wallet.name}
+            note="Opens in a window"
+            isSelected={selection.kind === "installed" && selection.wallet.id === wallet.id}
+            onClick={() => onChoose({ kind: "installed", wallet })}
+          />
+        ))}
         <Row
           tile={<QrTile />}
           name="Phone wallet"
@@ -292,6 +307,24 @@ function PasskeyPane(): ReactElement {
 
 function ApprovalPane({ wallet }: { readonly wallet: ExtensionWallet }): ReactElement {
   const { config } = useJabatStore();
+  const { connect } = useJabat();
+  if (isWebsite(wallet)) {
+    return (
+      <Pane
+        title="Continue in the other window"
+        text={`${wallet.name} has opened. If you have no wallet yet, you can create one there.`}
+        picture={<Tile {...wallet} />}
+      >
+        <button
+          type="button"
+          className="jabat-button jabat-secondary"
+          onClick={() => void connect(wallet)}
+        >
+          Open it again
+        </button>
+      </Pane>
+    );
+  }
   return (
     <Pane
       title={`Approve in ${wallet.name}`}
@@ -366,6 +399,8 @@ function describeError(error: Error, selection: Selection): string {
         return "Could not reach the relay. Check your internet connection.";
       case "disconnected":
         return "The connection was lost before the wallet answered.";
+      case "blocked":
+        return `Your browser blocked the window of ${wallet}. Try again, or allow windows for this page.`;
     }
   }
   return isExtension

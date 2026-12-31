@@ -154,6 +154,9 @@ function toProblem(error: unknown): TransferError {
         : `Your wallet did not send it: ${error.message.slice(0, 200)}`,
     );
   }
+  if (error instanceof JabatError && error.code === "blocked") {
+    return new TransferError(null, "Your browser blocked the window of your wallet. Try again.");
+  }
   if (error instanceof JabatError && error.code === "timeout") {
     return new TransferError(
       null,

@@ -1,4 +1,5 @@
 import { JabatError, RpcError, RpcErrorCode, toRpcError } from "./errors.ts";
+import { KISINODE_CHAIN_ID } from "./kisinode/address.ts";
 import { PendingCalls } from "./pending-calls.ts";
 import { isRecord } from "./protocol.ts";
 import {
@@ -13,6 +14,8 @@ export interface Eip1193Provider {
   request(args: { method: string; params?: unknown }): Promise<unknown>;
   on?(event: string, handler: (value: unknown) => void): unknown;
   removeListener?(event: string, handler: (value: unknown) => void): unknown;
+  /** Says that it is a wallet of Kisinode. Those know no other network. */
+  readonly isKisinode?: boolean;
 }
 
 /** A browser extension wallet that announced itself through EIP-6963. */
@@ -86,14 +89,28 @@ export interface ConnectInjectedOptions {
   readonly silent?: boolean;
 }
 
+/**
+ * Returns which of the chains the accounts of a wallet exist on.
+ *
+ * Extensions have one address for all `eip155` chains, but Kisinode is an exception: its addresses
+ * come from another kind of key. An extension would show one there that nobody can ever use, and
+ * whatever the user receives would be lost.
+ */
+export function chainsFor({ provider }: InjectedWallet, chains: readonly string[]): string[] {
+  const isKisinode = provider.isKisinode === true;
+  return chains.filter(
+    (chain) => /^eip155:\d+$/.test(chain) && (chain === KISINODE_CHAIN_ID) === isKisinode,
+  );
+}
+
 /** Asks an extension wallet for its accounts and opens a session with it. */
 export async function connectInjected(
   wallet: InjectedWallet,
   options: ConnectInjectedOptions,
 ): Promise<Session> {
-  const chains = options.chains.filter((chain) => /^eip155:\d+$/.test(chain));
+  const chains = chainsFor(wallet, options.chains);
   if (chains.length === 0) {
-    throw new JabatError("invalid_argument", "Extension wallets need at least one eip155 chain");
+    throw new JabatError("invalid_argument", `${wallet.name} supports none of the chains`);
   }
   let result: unknown;
   try {
@@ -101,6 +118,7 @@ export async function connectInjected(
       method: options.silent ? "eth_accounts" : "eth_requestAccounts",
     });
   } catch (error) {
+    if (error instanceof JabatError) throw error;
     const rpcError = toRpcError(error);
     if (rpcError.code !== RpcErrorCode.UserRejected) throw rpcError;
     throw new JabatError("rejected", "The wallet rejected the connection", { cause: rpcError });
@@ -162,6 +180,10 @@ class InjectedSession implements Session {
   /** Ends the session in this app. The extension may still remember the permission. */
   async disconnect(): Promise<void> {
     this.#end();
+    // This one remembers it in the storage of the app, where nothing should stay behind.
+    if (this.#provider.isKisinode) {
+      await this.#provider.request({ method: "wallet_revokePermissions" }).catch(() => {});
+    }
   }
 
   close(): void {

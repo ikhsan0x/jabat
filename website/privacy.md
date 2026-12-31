@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_In force since 25 December 2026._
+_In force since 31 December 2026._
 
 This policy covers the website at [jabat.kevincode.space](https://jabat.kevincode.space), the demo app and demo wallets
 on it, and the public relay at `jabat-relay.kevincode.space`. The maintainer of Jabat, who is
@@ -18,16 +18,17 @@ app.
 
 ## What happens to which data
 
-| Data                                                 | Where it goes                                                                        | How long                                                        |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| Encrypted messages between app and wallet            | The relay, in memory only                                                            | Until they are picked up, 24 hours at most                      |
-| IP address, when you connect                         | The relay, in memory only, to limit how much each address can do                     | While you are connected, and about a minute after               |
-| Address of your wallet, when you use the demo        | [PublicNode](https://www.publicnode.com), which reads your balances and transactions | See [its policy](https://www.publicnode.com/privacy)            |
-| Address of your wallet, when you sign in to the demo | A signed cookie in your browser. Our server checks it and keeps nothing              | 24 hours, or until you sign out                                 |
-| The connection of the demo                           | The storage of your browser                                                          | Until you disconnect. It stops working after seven days at most |
-| The demo wallets                                     | The storage of your browser. The fingerprint wallet is encrypted there               | Until you remove the wallet, or the data of this website        |
-| Passkey of the fingerprint wallet                    | Your password manager, such as Google's or Apple's, which syncs it to your devices   | Until you delete it there                                       |
-| Copy of the fingerprint wallet                       | Your own Google Drive, encrypted, and only if you choose that                        | Until you delete it. See below                                  |
+| Data                                                                  | Where it goes                                                                             | How long                                                        |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Encrypted messages between app and wallet                             | The relay, in memory only                                                                 | Until they are picked up, 24 hours at most                      |
+| IP address, when you connect                                          | The relay, in memory only, to limit how much each address can do                          | While you are connected, and about a minute after               |
+| Address of your wallet, when you use the demo                         | [PublicNode](https://www.publicnode.com), which reads your balances and transactions      | See [its policy](https://www.publicnode.com/privacy)            |
+| The same on the Kisinode network, and your signature when you sign in | `rpc.kevincode.space`, a node of that network, which reads your balances and transactions | It keeps no record of this. Transactions are public for good    |
+| Address of your wallet, when you sign in to the demo                  | A signed cookie in your browser. Our server checks it and keeps nothing                   | 24 hours, or until you sign out                                 |
+| The connection of the demo                                            | The storage of your browser                                                               | Until you disconnect. It stops working after seven days at most |
+| The demo wallets                                                      | The storage of your browser. The fingerprint wallet is encrypted there                    | Until you remove the wallet, or the data of this website        |
+| Passkey of the fingerprint wallet                                     | Your password manager, such as Google's or Apple's, which syncs it to your devices        | Until you delete it there                                       |
+| Copy of the fingerprint wallet                                        | Your own Google Drive, encrypted, and only if you choose that                             | Until you delete it. See below                                  |
 
 What you type into the example on the front page stays in your browser.
 
@@ -75,6 +76,8 @@ train AI models, and not read by people.
 - [Cloudflare](https://www.cloudflare.com/privacypolicy/) hosts the website.
 - [Railway](https://railway.com/legal/privacy) hosts the relay.
 - [PublicNode](https://www.publicnode.com/privacy) answers questions about the Ethereum, Optimism and Sepolia networks.
+- [Kisinode](https://kisinode.kevincode.space), a test network, answers questions about itself. If you connect its wallet, that
+  opens on its own website.
 - [Google](https://policies.google.com/privacy), if you connect Google Drive.
 
 As with any website, they see your IP address and technical details of your browser, and may keep logs of their own. Their

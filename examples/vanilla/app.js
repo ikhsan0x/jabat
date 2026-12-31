@@ -4,11 +4,12 @@ const isLocal = location.hostname === "localhost";
 const jabat = Jabat.createJabat({
   relayUrl: isLocal ? "ws://localhost:8787" : "wss://jabat-relay.kevincode.space",
   metadata: { name: "Jabat without a framework", url: location.origin },
-  chains: ["eip155:1", "eip155:10", "eip155:11155111"],
+  chains: ["eip155:1", "eip155:10", "eip155:11155111", "eip155:5474"],
   networks: {
     "eip155:1": { rpcUrl: "https://ethereum-rpc.publicnode.com" },
     "eip155:10": { rpcUrl: "https://optimism-rpc.publicnode.com" },
     "eip155:11155111": { rpcUrl: "https://ethereum-sepolia-rpc.publicnode.com" },
+    "eip155:5474": { rpcUrl: "https://rpc.kevincode.space" },
   },
   passkeyWallet: { name: "Fingerprint wallet", url: "/passkey.html" },
 });

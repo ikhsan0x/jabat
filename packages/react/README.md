@@ -38,13 +38,14 @@ The modal to connect lists, in this order:
 
 1. **Fingerprint or face**: your own wallet, if you set `passkeyWallet`.
 2. **Phone wallet**: pairing by QR code or link.
-3. **Installed**: every extension that announces itself, known to Jabat or not. That is EIP-6963 for
+3. **Kisinode**: the wallet of that network, if your app [uses it](#kisinode).
+4. **Installed**: every extension that announces itself, known to Jabat or not. That is EIP-6963 for
    `eip155` chains, where `window.ethereum` stands in if none does, and the Wallet Standard for `solana`
    chains.
-4. **Open in an app**, on phones: wallets whose app has a browser of its own, such as MetaMask, Phantom and
+5. **Open in an app**, on phones: wallets whose app has a browser of its own, such as MetaMask, Phantom and
    Coinbase Wallet. The page opens again in there, where the wallet works like an extension. Only the
    address up to the path goes along, because the rest could be private.
-5. **More wallets**: other well-known wallets to install.
+6. **More wallets**: other well-known wallets to install.
 
 The last two are for apps with an `eip155` chain, and load only when the modal opens.
 
@@ -157,6 +158,37 @@ wallet is asked, Jabat makes sure that:
 
 It warns if the recipient is a contract, or the user's own account. Then the user sees everything once more, and the
 wallet asks as well. Names work if they are stored on Ethereum itself, and consist of plain letters and digits.
+
+## Kisinode
+
+[Kisinode](https://github.com/ikhsan0x/kisinode) is a test network that runs the contracts of Ethereum, with accounts
+that have post-quantum keys. Add its chain, and an RPC URL as for any other network:
+
+```tsx
+const config = {
+  relayUrl: "wss://relay.example.com",
+  metadata: { name: "My app", url: "https://app.example.com" },
+  chains: ["eip155:1", "eip155:5474"],
+  networks: { "eip155:5474": { rpcUrl: "https://rpc.kevincode.space" } },
+};
+```
+
+The modal then offers the wallet of Kisinode. It is a website, so there is nothing to install, and it opens in a small
+window to connect and for every request. Everything else works as you know it: balance, tokens, sending, several
+transactions in one, and signing in.
+
+- **Its accounts are its own.** An address of Ethereum looks right on Kisinode, but belongs to nobody, and what is sent
+  there is lost. So extensions, such as MetaMask, are never used on it. Users who have both kinds of wallet connect one
+  at a time.
+- **People see addresses as `kisi…`**, which no other network has, and names that end in `.kisi`. `address` from
+  `useJabat()` stays in hex, as contracts want it. `formatKisinodeAddress` from `@jabat/core` translates.
+- **Send requests right after a click**, or the browser blocks the window. The request then rejects with the code
+  `blocked`.
+- **Do not cut the window off.** With the header `Cross-Origin-Opener-Policy: same-origin`, your page cannot hear the
+  wallet. Use `same-origin-allow-popups`.
+- **To [sign in](#signing-in)**, your server has to ask the network, because only that knows the keys. Pass
+  `rpcUrls: { "eip155:5474": "https://…" }` to `verifySignIn`, and use an endpoint that you trust. Accept a body of
+  10 kB, because the signatures are long.
 
 ## Several transactions at once
 

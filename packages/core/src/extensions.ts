@@ -1,8 +1,15 @@
-import { connectInjected, type InjectedWallet, watchInjectedWallets } from "./injected.ts";
+import {
+  chainsFor,
+  connectInjected,
+  type InjectedWallet,
+  watchInjectedWallets,
+} from "./injected.ts";
+import { KISINODE_CHAIN_ID } from "./kisinode/address.ts";
+import { createKisinodeWallet } from "./kisinode/wallet.ts";
 import type { Session } from "./session.ts";
 import { connectSolana, type SolanaWallet, watchSolanaWallets } from "./solana-wallets.ts";
 
-/** A browser extension, for any kind of chain. */
+/** A browser extension for any kind of chain, or a wallet that works like one. */
 export type ExtensionWallet = InjectedWallet | SolanaWallet;
 
 export interface ConnectExtensionOptions {
@@ -16,8 +23,9 @@ export interface ConnectExtensionOptions {
  * Discovers the extensions that support at least one kind of the given chains.
  *
  * An extension for both Ethereum and Solana appears once for each, because it connects to them
- * separately. Calls the handler with the full list each time it changes. Returns a function that
- * stops watching.
+ * separately. For Kisinode, the list has the wallet of that network, which is a website and always
+ * there. Extensions cannot be used on it, see `KISINODE_CHAIN_ID`. Calls the handler with the full
+ * list each time it changes. Returns a function that stops watching.
  */
 export function watchExtensions(
   chains: readonly string[],
@@ -25,13 +33,21 @@ export function watchExtensions(
 ): () => void {
   const uses = (namespace: string): boolean =>
     chains.some((chain) => chain.startsWith(`${namespace}:`));
-  let ethereum: readonly ExtensionWallet[] = [];
+  // The app can announce one of its own, for example for a test network on this computer.
+  const kisinode =
+    chains.includes(KISINODE_CHAIN_ID) && typeof window !== "undefined"
+      ? createKisinodeWallet()
+      : null;
+  let ethereum: readonly InjectedWallet[] = [];
   let solana: readonly ExtensionWallet[] = [];
-  const report = (): void => onChange([...ethereum, ...solana]);
+  const report = (): void => {
+    const isAnnounced = ethereum.some(({ provider }) => provider.isKisinode);
+    onChange([...ethereum, ...(kisinode && !isAnnounced ? [kisinode] : []), ...solana]);
+  };
   const stops = [
     uses("eip155") &&
       watchInjectedWallets((wallets) => {
-        ethereum = wallets;
+        ethereum = wallets.filter((wallet) => chainsFor(wallet, chains).length > 0);
         report();
       }),
     uses("solana") &&
@@ -40,6 +56,7 @@ export function watchExtensions(
         report();
       }),
   ];
+  if (kisinode && ethereum.length === 0) report();
   return () => {
     for (const stop of stops) if (stop) stop();
   };

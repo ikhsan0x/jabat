@@ -1,6 +1,8 @@
+import { KISINODE_CHAIN_ID, parseKisinodeAddress } from "@jabat/core";
 import { checksumAddress } from "@jabat/core/sign-in";
 import { encodeAddress, encodeNumber, readNumbers } from "./networks/abi.ts";
 import type { EthereumReader } from "./networks/ethereum.ts";
+import { addressOfKisinodeName, isKisinodeName } from "./networks/kisinode.ts";
 import { formatAmount, type Network } from "./networks/network.ts";
 import {
   callContracts,
@@ -8,6 +10,7 @@ import {
   fetchBalance,
   fetchGasPrice,
   isContract,
+  isUsed,
   RefusedError,
   simulate,
   type Transaction,
@@ -26,7 +29,7 @@ export interface TransferWish {
   readonly ethereum: EthereumReader;
   readonly from: string;
   readonly asset: Asset;
-  /** An address or an ENS name, as the user typed it. */
+  /** An address or a name, as the user typed it. */
   readonly recipient: string;
   /** In whole units, as the user typed it, or everything there is. */
   readonly amount: string | "max";
@@ -147,6 +150,7 @@ export async function prepareTransfer(wish: TransferWish): Promise<Transfer> {
   const { network, from, asset, tokens } = wish;
   const { token } = asset;
   const { to, name } = await findRecipient(wish);
+  const isKisinode = network.chainId === KISINODE_CHAIN_ID;
   const isTokenItself = [...tokens, ...(token ? [token] : [])].some(
     ({ address }) => address.toLowerCase() === to.toLowerCase(),
   );
@@ -159,7 +163,9 @@ export async function prepareTransfer(wish: TransferWish): Promise<Transfer> {
   // Tells about a mistake before the network is asked.
   const typed = wish.amount === "max" ? null : parseAmount(wish.amount, asset);
 
-  const [funds, balance, gasPrice, l1Fee, hasCode] = await reach(
+  // Whoever has one of the other form took it from there, so it exists.
+  const isSuspicious = isKisinode && name === null && wish.recipient.trim().startsWith("0x");
+  const [funds, balance, gasPrice, l1Fee, hasCode, isUnused] = await reach(
     network,
     Promise.all([
       fetchBalance(network, from),
@@ -167,6 +173,7 @@ export async function prepareTransfer(wish: TransferWish): Promise<Transfer> {
       fetchGasPrice(network),
       fetchL1Fee(network),
       isContract(network, to),
+      isSuspicious && isUsed(network, to).then((used) => !used),
     ]),
   );
   const available = balance ?? funds;
@@ -192,7 +199,7 @@ export async function prepareTransfer(wish: TransferWish): Promise<Transfer> {
   }
 
   const isElsewhere =
-    name !== null && !hasCode && network.chainId !== "eip155:1"
+    name !== null && !hasCode && !isKisinode && network.chainId !== "eip155:1"
       ? await wish.ethereum.isContract(to).catch(() => false)
       : false;
   const warnings = [
@@ -201,6 +208,9 @@ export async function prepareTransfer(wish: TransferWish): Promise<Transfer> {
       "This is a contract, and not every contract can give back what it gets. Ask first, unless you know it.",
     isElsewhere &&
       `This name belongs to a contract on Ethereum, which may not exist on ${network.name}. Ask first.`,
+    isUnused &&
+      !hasCode &&
+      `Nobody has used this address on ${network.name}. If it is from an Ethereum wallet, what you send is lost. Ask for one that starts with "kisi".`,
   ].filter((warning) => warning !== false);
   const { chainId } = network;
   return { chainId, asset, amount, to, name, fee, warnings, transaction: build(amount) };
@@ -209,15 +219,43 @@ export async function prepareTransfer(wish: TransferWish): Promise<Transfer> {
 async function findRecipient({
   recipient,
   ethereum,
+  network,
 }: TransferWish): Promise<Pick<Transfer, "to" | "name">> {
   const text = recipient.trim();
+  if (network.chainId === KISINODE_CHAIN_ID) return findOnKisinode(network, text);
   if (text.startsWith("0x") || !text.includes(".")) return { to: parseAddress(text), name: null };
   if (!ethereum.isAvailable) {
     throw new TransferError("recipient", "Names do not work here. Enter an address.");
   }
+  return resolve(text, (name) => ethereum.addressOf(name));
+}
+
+async function findOnKisinode(
+  network: Network,
+  text: string,
+): Promise<Pick<Transfer, "to" | "name">> {
+  if (isKisinodeName(text)) return resolve(text, (name) => addressOfKisinodeName(network, name));
+  if (text.includes(".")) {
+    throw new TransferError(
+      "recipient",
+      `This name leads to an account on Ethereum, which does not exist on ${network.name}. Enter an address or a name that ends in .kisi.`,
+    );
+  }
+  if (!text.startsWith("kisi")) return { to: parseAddress(text), name: null };
+  const address = parseKisinodeAddress(text);
+  if (!address) {
+    throw new TransferError("recipient", "There is a mistake in this address. Copy it again.");
+  }
+  return { to: parseAddress(checksumAddress(address)), name: null };
+}
+
+async function resolve(
+  text: string,
+  search: (name: string) => Promise<string | null>,
+): Promise<Pick<Transfer, "to" | "name">> {
   let address: string | null;
   try {
-    address = await ethereum.addressOf(text);
+    address = await search(text);
   } catch {
     throw new TransferError("recipient", "The name could not be looked up. Try again.");
   }

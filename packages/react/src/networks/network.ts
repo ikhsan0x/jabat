@@ -1,3 +1,4 @@
+import { formatKisinodeAddress, KISINODE_CHAIN_ID } from "@jabat/core";
 import type { TokenConfig } from "../tokens/tokens.ts";
 
 /** What the user sees of a network, and how to ask it for a balance. */
@@ -59,6 +60,7 @@ const KNOWN: Readonly<Record<string, KnownNetwork>> = {
 };
 
 const KNOWN_TESTNETS: Readonly<Record<string, KnownNetwork>> = {
+  [KISINODE_CHAIN_ID]: ["Kisinode", "KISI", "https://kisiscan.kevincode.space"],
   "eip155:84532": ["Base Sepolia", "ETH", "https://sepolia.basescan.org"],
   "eip155:421614": ["Arbitrum Sepolia", "ETH", "https://sepolia.arbiscan.io"],
   "eip155:11155111": ["Sepolia", "ETH", "https://sepolia.etherscan.io"],
@@ -100,6 +102,11 @@ export function describeNetwork(chainId: string, config: NetworkConfig = {}): Ne
   };
 }
 
+/** Returns an address the way that users of the network know it, for reading and for copying. */
+export function showAddress(chainId: string | null, address: string): string {
+  return chainId === KISINODE_CHAIN_ID ? formatKisinodeAddress(address) : address;
+}
+
 /** Returns the page of an account or a transaction in the network's explorer. */
 export function explorerLink(
   { chainId, explorerUrl }: Network,
@@ -111,7 +118,9 @@ export function explorerLink(
   const account = isSolana ? "account" : "address";
   const url = new URL(explorerUrl);
   const base = url.pathname.replace(/\/$/, "");
-  url.pathname = `${base}/${kind === "account" ? account : "tx"}/${encodeURIComponent(id)}`;
+  const [page, shown] =
+    kind === "account" ? [account, showAddress(chainId, id)] : (["tx", id] as const);
+  url.pathname = `${base}/${page}/${encodeURIComponent(shown)}`;
   return url.href;
 }
 

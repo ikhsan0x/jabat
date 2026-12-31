@@ -15,7 +15,10 @@ export interface ServerOptions {
 
 const NONCE = { name: "jabat-nonce", seconds: 10 * 60 };
 const SESSION = { name: "jabat-session", seconds: 24 * 60 * 60 };
+/** Has to fit a signature of Kisinode, which is much longer than others. */
 const MAX_BODY_LENGTH = 10_000;
+/** Only Kisinode itself can check the signatures of its accounts. */
+const RPC_URLS = { "eip155:5474": "https://rpc.kevincode.space" };
 
 type Kind = typeof NONCE | typeof SESSION;
 
@@ -61,7 +64,7 @@ export function createServer(options: ServerOptions): (request: Request) => Prom
     const cookies = [await createCookie(NONCE, null)];
     try {
       const nonce = (await readCookie(request, NONCE)) ?? "";
-      const { address } = await verifySignIn({ ...proof, domain, nonce });
+      const { address } = await verifySignIn({ ...proof, domain, nonce, rpcUrls: RPC_URLS });
       cookies.push(await createCookie(SESSION, address));
       return answer(200, { address }, cookies);
     } catch (error) {

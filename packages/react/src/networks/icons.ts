@@ -9,6 +9,7 @@ import ethereum from "./icons/ethereum.svg";
 import gnosis from "./icons/gnosis.svg";
 import hyperevm from "./icons/hyperevm.svg";
 import ink from "./icons/ink.svg";
+import kisinode from "./icons/kisinode.svg";
 import linea from "./icons/linea.svg";
 import mantle from "./icons/mantle.svg";
 import monad from "./icons/monad.svg";
@@ -40,6 +41,7 @@ export const networkIcons: Readonly<Record<string, string>> = {
   "eip155:2020": ronin,
   "eip155:2741": abstract,
   "eip155:5000": mantle,
+  "eip155:5474": kisinode,
   "eip155:8453": base,
   "eip155:42161": arbitrum,
   "eip155:42220": celo,

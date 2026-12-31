@@ -113,16 +113,18 @@ export class Network extends FakeChain {
   }
 }
 
-/** The three networks that the website talks to. */
+/** The networks that the website talks to. */
 export class Networks {
   readonly ethereum = new Network(1);
   readonly optimism = new Network(10);
   readonly sepolia = new Network(11155111);
+  readonly kisinode = new Network(5474);
 
   async answerFor(context: BrowserContext): Promise<void> {
     await context.route("https://ethereum-rpc.publicnode.com/", this.ethereum.answer);
     await context.route("https://optimism-rpc.publicnode.com/", this.optimism.answer);
     await context.route("https://ethereum-sepolia-rpc.publicnode.com/", this.sepolia.answer);
+    await context.route("https://rpc.kevincode.space/", this.kisinode.answer);
   }
 }
 

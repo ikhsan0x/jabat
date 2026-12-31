@@ -41,6 +41,12 @@ export {
   type InjectedWallet,
   watchInjectedWallets,
 } from "./injected.ts";
+export {
+  formatKisinodeAddress,
+  KISINODE_CHAIN_ID,
+  parseKisinodeAddress,
+} from "./kisinode/address.ts";
+export { createKisinodeWallet, type KisinodeWalletOptions } from "./kisinode/wallet.ts";
 export type { AppMetadata } from "./messages.ts";
 export type { RequestOptions, Session, WalletRequest } from "./session.ts";
 export {

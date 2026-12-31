@@ -6,8 +6,12 @@ import {
   erc20Abi,
   getAddress,
   type Hex,
+  hexToString,
+  isAddressEqual,
   parseAbi,
   parseAbiParameters,
+  stringToHex,
+  zeroAddress,
 } from "viem";
 
 const MULTICALL = "0xcA11bde05977b3631167028862bE2a173976CA11";
@@ -15,6 +19,11 @@ const multicallAbi = parseAbi([
   "struct Call { address target; bool allowFailure; bytes callData; }",
   "struct Result { bool success; bytes returnData; }",
   "function aggregate3(Call[] calls) view returns (Result[])",
+]);
+const KISINODE_NAMES = "0x4b49534900000000000000000000000000000005";
+const kisinodeNamesAbi = parseAbi([
+  "function resolve(bytes32 name) view returns (address)",
+  "function nameOf(address account) view returns (bytes32)",
 ]);
 const feedAbi = parseAbi([
   "function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)",
@@ -41,6 +50,10 @@ export class FakeChain {
   readonly prices: Record<string, bigint> = {};
   readonly names: Record<string, Address> = {};
   readonly codes: Record<string, Hex> = {};
+  /** Names of Kisinode without `.kisi`, and who they lead to. */
+  readonly kisinodeNames: Record<string, Address> = {};
+  /** How many transactions accounts have sent. */
+  readonly counts: Record<string, number> = {};
   /** `0x1` for each transaction that worked, and `0x0` for those that did not. */
   readonly receipts: Record<string, Hex> = {};
   gas = 21_000n;
@@ -73,6 +86,8 @@ export class FakeChain {
     switch (method) {
       case "eth_getBalance":
         return `0x${(this.balances[first.toLowerCase()] ?? 0n).toString(16)}`;
+      case "eth_getTransactionCount":
+        return `0x${(this.counts[first.toLowerCase()] ?? 0).toString(16)}`;
       case "eth_getCode":
         return this.codes[first.toLowerCase()] ?? "0x";
       case "eth_getTransactionReceipt":
@@ -110,6 +125,7 @@ export class FakeChain {
       });
     }
     if (address === "0xeeeeeeee14d718c2b47d9923deab1335e144eeee") return this.#resolve(data);
+    if (address === KISINODE_NAMES) return this.#askKisinodeNames(data);
     if (address === "0x420000000000000000000000000000000000000f") {
       return this.l1Fee === null ? "0x" : encodeAbiParameters([{ type: "uint256" }], [this.l1Fee]);
     }
@@ -135,6 +151,18 @@ export class FakeChain {
     }
     if (this.refusesTransfers) throw new Refusal("execution reverted");
     return token.answer ?? encodeAbiParameters([{ type: "bool" }], [true]);
+  }
+
+  #askKisinodeNames(data: Hex): Hex {
+    const { functionName, args } = decodeFunctionData({ abi: kisinodeNamesAbi, data });
+    if (functionName === "resolve") {
+      const result = this.kisinodeNames[hexToString(args[0], { size: 32 })] ?? zeroAddress;
+      return encodeFunctionResult({ abi: kisinodeNamesAbi, functionName, result });
+    }
+    const [name = ""] =
+      Object.entries(this.kisinodeNames).find(([, owner]) => isAddressEqual(owner, args[0])) ?? [];
+    const result = stringToHex(name, { size: 32 });
+    return encodeFunctionResult({ abi: kisinodeNamesAbi, functionName, result });
   }
 
   #resolve(data: Hex): Hex {

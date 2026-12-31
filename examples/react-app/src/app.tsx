@@ -1,3 +1,4 @@
+import { KISINODE_CHAIN_ID } from "@jabat/core";
 import { ConnectButton, type JabatConfig, JabatProvider, useJabat } from "@jabat/react";
 import { type ReactElement, StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -14,8 +15,9 @@ const config: JabatConfig = {
     url: window.location.origin,
     icon: `${window.location.origin}/app.svg`,
   },
-  // The last one is Sepolia, a test network. The fingerprint wallet uses only that.
-  chains: ["eip155:1", "eip155:10", "eip155:11155111"],
+  // The third one is Sepolia, a test network. The fingerprint wallet uses only that. The last one is
+  // Kisinode, which has a wallet of its own.
+  chains: ["eip155:1", "eip155:10", "eip155:11155111", KISINODE_CHAIN_ID],
   networks,
   signIn,
   passkeyWallet: { name: "Fingerprint wallet", url: "/passkey.html" },
@@ -102,6 +104,11 @@ function Instructions(): ReactElement {
         <dd>
           Choose <b>Connect wallet</b> and pick your wallet, such as MetaMask or Rabby.
         </dd>
+        <dt>On Kisinode</dt>
+        <dd>
+          Choose <b>Connect wallet</b> and <b>Kisinode</b>. This test network has post-quantum
+          signatures and a wallet of its own, which opens in a window.
+        </dd>
       </dl>
     </>
   );
@@ -171,14 +178,23 @@ function SignMessage(): ReactElement {
   );
 }
 
-const SEPOLIA = "eip155:11155111";
+/** The test networks, and where their currency is free. */
+const FAUCETS: Readonly<Record<string, { name: string; symbol: string; url: string }>> = {
+  "eip155:11155111": { name: "Sepolia", symbol: "ETH", url: "https://sepolia-faucet.pk910.de" },
+  [KISINODE_CHAIN_ID]: {
+    name: "Kisinode",
+    symbol: "KISI",
+    url: "https://faucet.kevincode.space",
+  },
+};
 
 /** Sends nothing to the user's own account, which only costs the fee, and only on a test network. */
 function SendTransaction(): ReactElement | null {
   const { chainId, address, sendCalls } = useJabat();
   const [outcome, setOutcome] = useState<string | null>(null);
   const [isWaiting, setIsWaiting] = useState(false);
-  if (chainId !== SEPOLIA) return null;
+  const faucet = FAUCETS[chainId ?? ""];
+  if (!faucet) return null;
 
   const send = async (count: number): Promise<void> => {
     setIsWaiting(true);
@@ -196,10 +212,10 @@ function SendTransaction(): ReactElement | null {
   return (
     <section>
       <p>
-        On Sepolia you can also send a transaction, or two with one approval if your wallet allows
-        that. They move nothing, but the fee takes some{" "}
-        <a href="https://sepolia-faucet.pk910.de" target="_blank" rel="noreferrer">
-          free test ETH
+        On {faucet.name} you can also send a transaction, or two with one approval if your wallet
+        allows that. They move nothing, but the fee takes some{" "}
+        <a href={faucet.url} target="_blank" rel="noreferrer">
+          free test {faucet.symbol}
         </a>
         .
       </p>

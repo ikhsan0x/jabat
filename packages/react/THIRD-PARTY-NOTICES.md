@@ -1,8 +1,8 @@
 # Third-party notices
 
 The network and token icons, and most addresses in the lists of tokens, come from
-[Web3 Icons](https://github.com/0xa3k5/web3icons), under this license. The names and logos belong to their
-owners.
+[Web3 Icons](https://github.com/0xa3k5/web3icons), under this license. The icon of Kisinode comes from
+[its own repository](https://github.com/ikhsan0x/kisinode) instead. The names and logos belong to their owners.
 
 ```text
 MIT License
