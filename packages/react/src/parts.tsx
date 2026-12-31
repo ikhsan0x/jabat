@@ -82,7 +82,9 @@ export function CopyButton({ value, label }: CopyButtonProps): ReactElement {
 }
 
 export function shorten(address: string): string {
-  return address.length > 13 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address;
+  // The first four are the same for everyone on Kisinode, like the first two on Ethereum.
+  const start = /^kisi.{33}$/.test(address) ? 8 : 6;
+  return address.length > 13 ? `${address.slice(0, start)}…${address.slice(-4)}` : address;
 }
 
 interface RowProps {

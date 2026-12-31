@@ -48,6 +48,36 @@ A Solana session answers these methods. Messages and signatures are base58, tran
 | `solana_signTransaction`        | `{ transaction, pubkey? }`               | `{ transaction }` |
 | `solana_signAndSendTransaction` | `{ transaction, pubkey?, sendOptions? }` | `{ signature }`   |
 
+### Kisinode
+
+[Kisinode](https://github.com/ikhsan0x/kisinode) (`eip155:5474`) is a test network that runs the contracts of
+Ethereum. Its accounts have post-quantum keys, so its wallet is one of its own: a website that opens in a small
+window for every request. If you ask for that chain, `watchExtensions` lists the wallet along with the extensions,
+and `connectExtension` opens the usual session with it.
+
+- **Connect and send requests right after a click.** Browsers block the window otherwise, and Jabat rejects with a
+  `JabatError` whose code is `blocked`.
+- **Extensions such as MetaMask never get an account on it.** Their address looks right there, but belongs to nobody,
+  and whatever the user received would be lost.
+- **Addresses** are in hex, as on Ethereum. People see them as `kisi…`, with a checksum. `formatKisinodeAddress` and
+  `parseKisinodeAddress` translate.
+- **Signatures** are much longer: 2,420 bytes, or 3,732 as long as the account has sent nothing. Only the network can
+  check them.
+
+For a copy of the network on your own computer, make the wallet yourself and pass it to `connectExtension`:
+
+```ts
+import { connectExtension, createKisinodeWallet, KISINODE_CHAIN_ID } from "@jabat/core";
+
+const wallet = createKisinodeWallet({
+  url: "http://localhost:5173",
+  rpcUrl: "http://localhost:8545",
+});
+const session = await connectExtension(wallet, { chains: [KISINODE_CHAIN_ID] });
+```
+
+### Other libraries
+
 For viem, ethers and other Ethereum libraries, turn a session into an EIP-1193 provider:
 
 ```ts
@@ -126,7 +156,8 @@ See [docs/WALLETS.md](https://github.com/ikhsan0x/jabat/blob/main/docs/WALLETS.m
 
 ## Errors
 
-- `JabatError`: the connection failed. Its `code` says why, for example `rejected` or `timeout`.
+- `JabatError`: the connection failed. Its `code` says why, for example `rejected`, `timeout`, or
+  `blocked` if the browser did not let a wallet open its window.
 - `RpcError`: the wallet answered a request with an error. Its `code` is a JSON-RPC or EIP-1193
   code, such as 4001 when the user declined.
 - `SignInError`: the user did not sign in. Its `code` says why, for example `wrong_nonce` or `expired`.

@@ -7,7 +7,9 @@ export type JabatErrorCode =
   | "rejected"
   | "cancelled"
   | "timeout"
-  | "disconnected";
+  | "disconnected"
+  /** The browser did not let the wallet open its window. Browsers want a click right before. */
+  | "blocked";
 
 /** An error raised by the SDK itself, as opposed to one the wallet returned. */
 export class JabatError extends Error {

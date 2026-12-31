@@ -23,6 +23,8 @@ other directly, and whoever carries the messages cannot read them.
   for Solana, through the [Wallet Standard](https://github.com/wallet-standard/wallet-standard), behind the
   same `Session` interface. The connect window lists every one that is installed, and suggests well-known
   Ethereum ones that are not.
+- **[Kisinode](packages/react#kisinode)**, a test network for the contracts of Ethereum whose accounts have
+  post-quantum keys, with its own wallet, addresses and names.
 - **Wallets that open with a fingerprint.** The user's password manager brings them to all of their devices, so
   nobody has to install anything, remember a password, or take care of a backup.
 - **End-to-end encryption.** Relays forward messages that they cannot read.

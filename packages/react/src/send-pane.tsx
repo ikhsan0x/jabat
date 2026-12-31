@@ -1,6 +1,7 @@
+import { KISINODE_CHAIN_ID } from "@jabat/core";
 import { type ReactElement, useEffect, useId, useRef } from "react";
 import { formatDollars } from "./networks/ethereum.ts";
-import { explorerLink, formatAmount, type Network } from "./networks/network.ts";
+import { explorerLink, formatAmount, type Network, showAddress } from "./networks/network.ts";
 import { NetworkTile } from "./networks/network-tile.tsx";
 import { Pane, Row, Tile } from "./parts.tsx";
 import { useJabat, useJabatStore } from "./provider.tsx";
@@ -97,7 +98,7 @@ function Form({ send, network, balance, tokens }: SendPaneProps): ReactElement {
           ref={recipientRef}
           id={recipientId}
           value={recipient}
-          placeholder="Address or name.eth"
+          placeholder={`Address or name.${network.chainId === KISINODE_CHAIN_ID ? "kisi" : "eth"}`}
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
@@ -228,7 +229,7 @@ function Review({ send, network, transfer }: ReviewProps): ReactElement {
         <dt>To</dt>
         <dd>
           {name && <strong>{name}</strong>}
-          <span className="jabat-address">{to}</span>
+          <span className="jabat-address">{showAddress(network.chainId, to)}</span>
         </dd>
         <dt>Network</dt>
         <dd>{network.name}</dd>
@@ -261,8 +262,9 @@ function Review({ send, network, transfer }: ReviewProps): ReactElement {
   );
 }
 
-function describe({ amount, asset, to, name }: Transfer): string {
-  const recipient = name ?? `${to.slice(0, 8)}…${to.slice(-6)}`;
+function describe({ chainId, amount, asset, to, name }: Transfer): string {
+  const address = showAddress(chainId, to);
+  const recipient = name ?? `${address.slice(0, 8)}…${address.slice(-6)}`;
   return `${formatAmount(amount, asset.decimals, DIGITS)} ${asset.symbol} to ${recipient}`;
 }
 

@@ -87,6 +87,9 @@ function describeError(error: Error, wallet: string, app: string): string {
       ? "The message was declined in your wallet."
       : `${wallet} could not sign the message.`;
   }
+  if (error instanceof JabatError && error.code === "blocked") {
+    return `Your browser blocked the window of ${wallet}. Try again.`;
+  }
   if (error instanceof JabatError && error.code === "timeout") {
     return "The request expired before your wallet answered.";
   }

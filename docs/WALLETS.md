@@ -179,6 +179,9 @@ The [example](../examples/react-app/src/passkey) does all of this.
 - **Know the bad ones.** A list of reported phishing sites catches what the user does not.
 - **Ask for every signature.** `onRequest` runs for whatever the app sends. Never sign from it without
   showing the user what they sign.
+- **Share an address only on chains where the key works.** On Kisinode (`eip155:5474`), addresses come from
+  post-quantum keys. The address of an Ethereum key looks right there, but nobody can use it, so leave that chain out
+  of `accounts` unless your wallet has such keys.
 - **List the methods you support** and refuse all others with code 4200.
 - **Check `params` yourself.** Jabat checks the envelope, not the content of a request. In particular,
   check that the address in it is one you shared.
