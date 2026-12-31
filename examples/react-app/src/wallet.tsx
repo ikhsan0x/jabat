@@ -1,5 +1,5 @@
 /** A stand-in for a real wallet. Its key is a throwaway, which signs messages but no transactions. */
-import { RpcError } from "@jabat/core";
+import { KISINODE_CHAIN_ID, RpcError } from "@jabat/core";
 import { type ReactElement, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import type { Hex } from "viem";
@@ -59,7 +59,10 @@ function Wallet(): ReactElement {
         <ProposalView
           proposal={proposal}
           onApprove={() => {
-            const chains = proposal.chains.filter((chain) => chain.startsWith("eip155:"));
+            // Accounts of Kisinode have another kind of key, so this address is nobody's there.
+            const chains = proposal.chains.filter(
+              (chain) => chain.startsWith("eip155:") && chain !== KISINODE_CHAIN_ID,
+            );
             void approve(
               chains.map((chain) => `${chain}:${account.address}`),
               (message) => account.signMessage({ message }),

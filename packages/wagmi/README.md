@@ -45,6 +45,32 @@ if (connector) await connect(config, { connector });
 `connect` rejects with a `UserRejectedRequestError` when the user declines. If the user closes the code
 instead, call the connector's `cancelPairing()`.
 
+## Kisinode
+
+[Kisinode](https://github.com/ikhsan0x/kisinode) is a test network whose accounts have post-quantum keys. Its wallet is a
+website that opens in a window. It needs no relay, so it goes into wagmi's own connector for extensions:
+
+```ts
+import { createKisinodeWallet } from "@jabat/core";
+import { injected } from "@wagmi/core";
+import { defineChain, type EIP1193Provider } from "viem";
+
+export const kisinode = defineChain({
+  id: 5474,
+  name: "Kisinode",
+  nativeCurrency: { name: "KISI", symbol: "KISI", decimals: 18 },
+  rpcUrls: { default: { http: ["https://rpc.kevincode.space"] } },
+});
+
+const { id, name, provider } = createKisinodeWallet();
+export const kisinodeWallet = injected({
+  target: { id, name, provider: provider as EIP1193Provider },
+});
+```
+
+Do not let users of other extensions switch to it. [Their address belongs to nobody
+there](https://github.com/ikhsan0x/jabat/tree/main/packages/core#kisinode).
+
 ## Good to know
 
 - wagmi reconnects after a reload, for up to seven days. The session is kept in wagmi's `storage`, and

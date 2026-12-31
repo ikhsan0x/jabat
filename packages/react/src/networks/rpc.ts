@@ -147,6 +147,15 @@ export async function simulate(network: Network, transaction: Transaction): Prom
   return String(await call(network, "eth_call", [transaction, "latest"])).slice(2);
 }
 
+/** Whether the account has ever had or sent anything on an Ethereum network. */
+export async function isUsed(network: Network, address: string): Promise<boolean> {
+  const [balance, count] = await Promise.all([
+    fetchBalance(network, address),
+    call(network, "eth_getTransactionCount", [address, "latest"]),
+  ]);
+  return balance > 0n || BigInt(String(count)) > 0n;
+}
+
 export async function fetchGasPrice(network: Network): Promise<bigint> {
   return BigInt(String(await call(network, "eth_gasPrice", [])));
 }

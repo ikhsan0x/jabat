@@ -3,6 +3,7 @@ import { AccountDialog, type AccountView } from "./account-dialog.tsx";
 import { Avatar } from "./avatar.tsx";
 import { ConnectModal } from "./connect-modal.tsx";
 import { Glyph } from "./glyphs.tsx";
+import { showAddress } from "./networks/network.ts";
 import { NetworkTile } from "./networks/network-tile.tsx";
 import { shorten } from "./parts.tsx";
 import { useJabat, useJabatStore } from "./provider.tsx";
@@ -67,6 +68,7 @@ function AccountButtons({ showNetwork, showBalance }: AccountButtonsProps): Reac
   const close = useCallback(() => setView(null), []);
   const network = networkOf(chainId ?? "");
   const isBlocked = walletWindow === "blocked";
+  const shown = showAddress(chainId, address ?? "");
 
   useEffect(() => {
     // The wallet needs a click to open, so ask for one.
@@ -91,14 +93,14 @@ function AccountButtons({ showNetwork, showBalance }: AccountButtonsProps): Reac
         <button
           type="button"
           className="jabat-button jabat-secondary"
-          aria-label={`Connected account ${name ? `${name}, ${address}` : address}`}
+          aria-label={`Connected account ${name ? `${name}, ${shown}` : shown}`}
           onClick={() => setView("account")}
         >
           {showBalance && balance.text && (
             <span className="jabat-wide-only jabat-button-balance">{balance.text}</span>
           )}
           <Avatar address={address ?? ""} />
-          <span className="jabat-button-account">{name ?? shorten(address ?? "")}</span>
+          <span className="jabat-button-account">{name ?? shorten(shown)}</span>
         </button>
       </div>
       {view && <AccountDialog key={view} start={view} balance={balance} onClose={close} />}

@@ -1,6 +1,7 @@
 import { createSignInMessage } from "@jabat/core";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import key from "../../../packages/core/test/kisinode-key.json" with { type: "json" };
 import { createServer } from "../server.ts";
 
 const domain = "app.example";
@@ -48,7 +49,10 @@ let visitor: Visitor;
 beforeEach(() => {
   visitor = new Visitor();
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe("the server of the demo", () => {
   it("remembers who signed in, until they sign out", async () => {
@@ -61,6 +65,28 @@ describe("the server of the demo", () => {
     expect(await visitor.send("sign-out", {})).toEqual({ status: 200 });
     expect(await visitor.send("session")).toEqual({ status: 200, address: null });
     expect(visitor.cookies.size).toBe(0);
+  });
+
+  it("asks Kisinode about its accounts, whose signatures are long", async () => {
+    const { nonce } = await visitor.send("nonce");
+    const { address } = key;
+    const message = createSignInMessage({
+      account: `eip155:5474:${address}`,
+      domain,
+      uri: origin,
+      nonce,
+      issuedAt: new Date().toISOString(),
+    });
+    const signature = `0x${"ab".repeat(2_420)}${key.publicKey}`;
+    const fetch = vi.fn(async (_url: string, init: RequestInit) => {
+      const isCount = String(init.body).includes("eth_getTransactionCount");
+      return Response.json({ result: isCount ? "0x0" : `0x${"1".padStart(64, "0")}` });
+    });
+    vi.stubGlobal("fetch", fetch);
+    const answer = await visitor.send("sign-in", { message, signature });
+    expect(answer).toMatchObject({ status: 200 });
+    expect(answer.address.toLowerCase()).toBe(address);
+    expect(fetch.mock.lastCall?.[0]).toBe("https://rpc.kevincode.space");
   });
 
   it("takes a nonce once, and only from whom it gave it to", async () => {

@@ -8,6 +8,7 @@ import {
   type ExtensionWallet,
   extensionKey,
   JabatError,
+  KISINODE_CHAIN_ID,
   type Pairing,
   resumeAppSession,
   type Session,
@@ -129,7 +130,7 @@ export type ConnectionState = Disconnected | Connecting | Connected;
 
 export type JabatState = ConnectionState &
   SignInState & {
-    /** Extension wallets found in this browser. */
+    /** Extension wallets found in this browser, and the wallet of Kisinode if the app uses it. */
     readonly wallets: readonly ExtensionWallet[];
     /** Transactions that the wallet sent for this app, the latest first. */
     readonly activity: readonly Activity[];
@@ -174,8 +175,9 @@ export class JabatStore {
   readonly config: JabatConfig;
   /** Knows names and prices, whatever network is in use. */
   readonly ethereum: EthereumReader;
-  /** Whether the app uses this kind of chain. */
+  /** Whether the app uses a network that extensions for Ethereum can use, which leaves out Kisinode. */
   readonly usesEthereum: boolean;
+  /** Whether the app uses Solana. */
   readonly usesSolana: boolean;
   /** What accounts had of the tokens when that was last asked, by CAIP-10 id. */
   readonly holdings: Map<string, readonly Holding[]> = new Map();
@@ -212,7 +214,9 @@ export class JabatStore {
       this.#notify();
     });
     this.ethereum = new EthereumReader(this.networkOf("eip155:1"));
-    this.usesEthereum = config.chains.some((chain) => chain.startsWith("eip155:"));
+    this.usesEthereum = config.chains.some(
+      (chain) => chain.startsWith("eip155:") && chain !== KISINODE_CHAIN_ID,
+    );
     this.usesSolana = config.chains.some((chain) => chain.startsWith("solana:"));
   }
 

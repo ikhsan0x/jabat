@@ -4,7 +4,7 @@ import type { Activity } from "./activity.ts";
 import { Avatar } from "./avatar.tsx";
 import { Dialog } from "./dialog.tsx";
 import { Glyph, type GlyphName } from "./glyphs.tsx";
-import { explorerLink, type Network } from "./networks/network.ts";
+import { explorerLink, type Network, showAddress } from "./networks/network.ts";
 import { NetworkTile } from "./networks/network-tile.tsx";
 import { Row, shorten, Tile, useCopy } from "./parts.tsx";
 import type { PasskeyWalletPage } from "./passkey-wallet.ts";
@@ -179,6 +179,7 @@ function Overview({ balance, tokens, onOpen, onSend }: OverviewProps): ReactElem
   const network = networkOf(chainId);
   const explorerUrl = explorerLink(network, "account", address);
   const addresses = addressesOn(accounts, chainId);
+  const shown = showAddress(chainId, address);
 
   return (
     <>
@@ -190,23 +191,23 @@ function Overview({ balance, tokens, onOpen, onSend }: OverviewProps): ReactElem
             <button
               type="button"
               className="jabat-short-address"
-              aria-label={`${shorten(address)}. Change account, now ${addresses.indexOf(address) + 1} of ${addresses.length}`}
-              title={address}
+              aria-label={`${shorten(shown)}. Change account, now ${addresses.indexOf(address) + 1} of ${addresses.length}`}
+              title={shown}
               onClick={() => onOpen("accounts")}
             >
-              {shorten(address)}
+              {shorten(shown)}
               <Glyph name="down" />
             </button>
           ) : (
-            <p className="jabat-short-address" title={address}>
-              {shorten(address)}
+            <p className="jabat-short-address" title={shown}>
+              {shorten(shown)}
             </p>
           )}
           <BalanceLine balance={balance} />
         </div>
         <div className="jabat-actions">
           {onSend && <Action glyph="send" label="Send" onClick={() => onSend(null)} />}
-          <CopyAction address={address} />
+          <CopyAction address={shown} />
           <Action glyph="receive" label="Receive" onClick={() => onOpen("receive")} />
           {explorerUrl && (
             <a className="jabat-action-tile" href={explorerUrl} target="_blank" rel="noreferrer">
@@ -399,12 +400,13 @@ interface AccountRowProps {
 }
 
 function AccountRow({ address, position, isSelected, onClick }: AccountRowProps): ReactElement {
+  const { chainId } = useJabat();
   const name = useName(address);
   return (
     <Row
       tile={<Avatar address={address} />}
       name={name ?? `Account ${position}`}
-      note={shorten(address)}
+      note={shorten(showAddress(chainId, address))}
       isSelected={isSelected}
       {...(isSelected && { glyph: "check" as const })}
       onClick={onClick}
@@ -415,15 +417,16 @@ function AccountRow({ address, position, isSelected, onClick }: AccountRowProps)
 function ReceivePane(): ReactElement | null {
   const { chainId, address } = useJabat();
   const { networkOf } = useJabatStore();
-  const { result, copy } = useCopy(address);
-  if (!chainId || !address) return null;
+  const shown = address && showAddress(chainId, address);
+  const { result, copy } = useCopy(shown);
+  if (!chainId || !shown) return null;
   const { name, isTestnet } = networkOf(chainId);
   return (
     <div className="jabat-pane jabat-receive">
       <div className="jabat-qr">
-        <QrCode value={address} label="QR code of your address" />
+        <QrCode value={shown} label="QR code of your address" />
       </div>
-      <p className="jabat-address">{address}</p>
+      <p className="jabat-address">{shown}</p>
       <p className="jabat-hint">
         {isTestnet
           ? `This is on ${name}, a test network. Never send real funds here.`

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { networkIcons } from "../src/networks/icons.ts";
-import { describeNetwork, explorerLink, formatAmount } from "../src/networks/network.ts";
+import {
+  describeNetwork,
+  explorerLink,
+  formatAmount,
+  showAddress,
+} from "../src/networks/network.ts";
 import { select } from "../src/selection.ts";
 
 const solana = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
@@ -45,6 +50,17 @@ describe("networks", () => {
     expect(link(solana, "account")).toBe("https://solscan.io/account/id");
     expect(link(devnet, "transaction")).toBe("https://solscan.io/tx/id?cluster=devnet");
     expect(link("eip155:777", "account")).toBeNull();
+    const address = `0x${"00".repeat(20)}`;
+    expect(explorerLink(describeNetwork("eip155:5474"), "account", address)).toBe(
+      "https://kisiscan.kevincode.space/address/kisi1111111111111111111111111114nidxc",
+    );
+  });
+
+  it("show addresses the way that their users know", () => {
+    const address = "0x4b49534900000000000000000000000000000005";
+    expect(showAddress("eip155:5474", address)).toBe("kisi7s5X814zEANY2QViXHLhMQWaF4ZcQnrz9");
+    expect(showAddress("eip155:1", address)).toBe(address);
+    expect(showAddress(null, address)).toBe(address);
   });
 
   it("each have an icon and a secure explorer if they are known", () => {

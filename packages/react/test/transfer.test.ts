@@ -2,7 +2,7 @@ import { type Address, encodeFunctionData, erc20Abi, namehash, parseUnits, toHex
 import { packetToBytes } from "viem/ens";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EthereumReader } from "../src/networks/ethereum.ts";
-import { describeNetwork } from "../src/networks/network.ts";
+import { describeNetwork, type Network } from "../src/networks/network.ts";
 import {
   type Asset,
   decodeTransfer,
@@ -262,5 +262,69 @@ describe("prepareTransfer", () => {
       "Names do not work",
     );
     await expect(prepare({ ethereum })).resolves.toBeDefined();
+  });
+});
+
+describe("on Kisinode", () => {
+  /** What the wallet of Kisinode shows for the address below. */
+  const friendText = "kisi7s5X814zEANY2QViXHLhMQWaF4ZcQnrz9";
+  const friendThere = "0x4B49534900000000000000000000000000000005";
+  const kisi: Asset = { token: null, symbol: "KISI", decimals: 18 };
+  let network: Network;
+  const prepareThere = (recipient: string) => prepare({ network, asset: kisi, recipient });
+
+  beforeEach(() => {
+    network = describeNetwork("eip155:5474", { rpcUrl: "https://kisinode.example" });
+    // A plain transfer at the lowest price, most of which is the signature.
+    chain.gas = 782_700n;
+    chain.gasPrice = GWEI;
+  });
+
+  it("knows its addresses and its names", async () => {
+    chain.kisinodeNames.budi = friend;
+    await expect(prepareThere(friendText)).resolves.toMatchObject({
+      to: friendThere,
+      name: null,
+      fee: 782_700n * GWEI,
+      warnings: [],
+    });
+    await expect(prepareThere("Budi.kisi")).resolves.toMatchObject({
+      to: friend,
+      name: "budi.kisi",
+      warnings: [],
+    });
+  });
+
+  it.each([
+    [friendText.replace("z9", "z8"), "There is a mistake in this address"],
+    [friendText.toLowerCase(), "There is a mistake in this address"],
+    ["nobody.kisi", "No address was found"],
+    ["-x.kisi", "No address was found"],
+    // The Kelvin sign turns into a plain letter in lower case.
+    ["bu\u212ai.kisi", "No address was found"],
+    ["kisi1111111111111111111111111114nidxc", "Nobody owns this address"],
+  ])("refuses %s", async (recipient, message) => {
+    await expect(prepareThere(recipient)).rejects.toMatchObject({
+      field: "recipient",
+      message: expect.stringContaining(message),
+    });
+  });
+
+  it("does not send to the owner of an ENS name, who has no account there", async () => {
+    await expect(prepareThere("alice.eth")).rejects.toMatchObject({
+      field: "recipient",
+      message: expect.stringContaining("does not exist on Kisinode"),
+    });
+    expect(chain.calls).toEqual([]);
+  });
+
+  it("warns about an address that may be from an Ethereum wallet", async () => {
+    const { warnings } = await prepareThere(friend);
+    expect(warnings).toEqual([expect.stringContaining("Ethereum wallet")]);
+    chain.counts[friend.toLowerCase()] = 1;
+    await expect(prepareThere(friend)).resolves.toMatchObject({ warnings: [] });
+    chain.counts[friend.toLowerCase()] = 0;
+    chain.balances[friend.toLowerCase()] = 1n;
+    await expect(prepareThere(friend)).resolves.toMatchObject({ warnings: [] });
   });
 });

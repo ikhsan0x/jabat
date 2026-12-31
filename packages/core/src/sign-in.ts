@@ -9,6 +9,9 @@ import {
   utf8ToBytes,
 } from "@noble/hashes/utils.js";
 import { base58 } from "@scure/base";
+import { KISINODE_CHAIN_ID } from "./kisinode/address.ts";
+import { isSignedOnKisinode } from "./kisinode/signature.ts";
+import { askNode } from "./node-rpc.ts";
 import { isRecord } from "./protocol.ts";
 import type { RequestOptions, Session } from "./session.ts";
 
@@ -35,7 +38,7 @@ export interface SignInFields extends SignInRequest {
 /** What proves that the user signed in. Send both to your server. */
 export interface SignInProof {
   readonly message: string;
-  /** In hex for Ethereum, and in base58 for Solana. */
+  /** In hex for Ethereum and Kisinode, and in base58 for Solana. */
   readonly signature: string;
 }
 
@@ -75,7 +78,6 @@ const SOLANA_NETWORKS: Readonly<Record<string, string>> = {
 /** Clocks differ. A message may come from this far in the future. */
 const CLOCK_SKEW_MS = 5 * 60_000;
 const DEFAULT_MAX_AGE_MS = 10 * 60_000;
-const RPC_TIMEOUT_MS = 10_000;
 /** What an ERC-1271 contract answers if it accepts a signature. Also the name of the function. */
 const IS_VALID_SIGNATURE = "1626ba7e";
 
@@ -205,6 +207,9 @@ export interface VerifySignInOptions extends SignInProof {
   /**
    * RPC URLs by CAIP-2 id. With one, contract accounts can sign in on that chain too (ERC-1271).
    * They have to be deployed already.
+   *
+   * Accounts of Kisinode (`eip155:5474`) need one, because only that network knows their keys. The
+   * endpoint decides who gets in, so use one that you trust.
    */
   readonly rpcUrls?: Readonly<Record<string, string>>;
 }
@@ -241,11 +246,16 @@ export async function verifySignIn(options: VerifySignInOptions): Promise<Signed
   }
   const [namespace, reference, address = ""] = fields.account.split(":");
   const chainId = `${namespace}:${reference}`;
+  const rpcUrl = rpcUrls?.[chainId];
+  if (chainId === KISINODE_CHAIN_ID && !rpcUrl) {
+    const message = `Signatures of Kisinode need an RPC URL in rpcUrls["${chainId}"]`;
+    throw new SignInError("invalid_signature", message);
+  }
   const isValid =
     namespace === "solana"
       ? isSignedBySolana(address, message, signature)
-      : isSignedByEthereum(address, message, signature) ||
-        (await isAcceptedByContract(address, message, signature, rpcUrls?.[chainId]));
+      : (await isSignedByAccount(chainId, address, message, signature, rpcUrl)) ||
+        (await isAcceptedByContract(address, message, signature, rpcUrl));
   if (!isValid) {
     throw new SignInError("invalid_signature", "The signature does not belong to the account");
   }
@@ -259,6 +269,19 @@ function isSignedBySolana(address: string, message: string, signature: string): 
   } catch {
     return false;
   }
+}
+
+/** An address of Ethereum is not an account on Kisinode, so neither counts for the other. */
+async function isSignedByAccount(
+  chainId: string,
+  address: string,
+  message: string,
+  signature: string,
+  rpcUrl = "",
+): Promise<boolean> {
+  return chainId === KISINODE_CHAIN_ID
+    ? isSignedOnKisinode(address, hashMessage(message), signature, rpcUrl)
+    : isSignedByEthereum(address, message, signature);
 }
 
 function isSignedByEthereum(address: string, message: string, signature: string): boolean {
@@ -297,19 +320,8 @@ async function isAcceptedByContract(
     bytes.padEnd(Math.ceil(bytes.length / 64) * 64, "0"),
   ].join("");
   try {
-    const response = await fetch(rpcUrl, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "eth_call",
-        params: [{ to: address, data }, "latest"],
-      }),
-      signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
-    });
-    const { result } = (await response.json()) as { result?: unknown };
-    return result === `0x${IS_VALID_SIGNATURE.padEnd(64, "0")}`;
+    const answer = await askNode(rpcUrl, "eth_call", [{ to: address, data }, "latest"]);
+    return answer === `0x${IS_VALID_SIGNATURE.padEnd(64, "0")}`;
   } catch {
     return false;
   }
