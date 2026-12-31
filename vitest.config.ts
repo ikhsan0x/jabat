@@ -13,7 +13,8 @@ const asPreact = (react: string, preact: string) => ({
   replacement: fromVanilla.resolve(preact).replace("/cjs/", "/esm/").replace(/\.js$/, ".mjs"),
 });
 
-const interfaceTests = "packages/react/test/{account,calls,kisinode,react,send,sign-in}.test.tsx";
+const interfaceTests =
+  "packages/react/test/{account,calls,kisinode,react,send,sign-in,theme}.test.tsx";
 
 export default defineConfig({
   resolve: {
@@ -33,6 +34,8 @@ export default defineConfig({
           name: "packages",
           include: ["{packages,examples}/*/test/**/*.test.{ts,tsx}", "website/test/*.test.ts"],
           exclude: ["packages/vanilla/**"],
+          // Otherwise, the text of a style sheet is empty.
+          css: { include: /styles\.css/ },
         },
       },
       {

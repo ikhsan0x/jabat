@@ -37,6 +37,7 @@ other directly, and whoever carries the messages cannot read them.
 - **Signing in**, so that your own server knows whose account it is. With wallets that support it, in the same step.
 - **An account window** with the ENS name, the balance, the tokens and their value in dollars, a form to send them,
   a choice of networks and accounts, and the transactions of the user. No indexing service is needed.
+- **[Themes](packages/react#themes)** that users choose in the windows, if your app does not decide on the look.
 - **Self-hosting.** The relay is a single small process. Give it a Redis if you want to run several.
 
 ## Packages

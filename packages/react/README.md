@@ -322,7 +322,7 @@ days. Tabs of the same site share it. Extension wallets come back without asking
 
 Set `storage` in your `config` to use something else, such as `sessionStorage`, or to `null` to forget the
 connection with the page. It also holds the network, the account and the transactions of the session, all of
-which are gone after disconnecting. The stored value contains the key of the session, so a script that runs in your
+which are gone after disconnecting. Only the [theme](#themes) that the user chose stays. The stored value contains the key of the session, so a script that runs in your
 page could send requests with it. The user still has to approve each one in the wallet.
 
 ## Styling
@@ -340,6 +340,54 @@ Import `@jabat/react/styles.css` for the default look, and override its variable
 The modal is light unless your page says otherwise. To allow dark mode, set
 [`color-scheme`](https://developer.mozilla.org/docs/Web/CSS/color-scheme) on your page, for example
 `:root { color-scheme: light dark; }`.
+
+### Themes
+
+Users can choose what the windows of Jabat look like. The button for it is at the top of the window to connect, and of
+the account window. Their choice applies at once, and the browser remembers it.
+
+| Theme      |                                                                              |
+| ---------- | ---------------------------------------------------------------------------- |
+| `auto`     | Looks like your app: your variables, or else light or dark like the page     |
+| `light`    | White, whatever the page looks like                                          |
+| `dark`     | Dark gray, whatever the page looks like                                      |
+| `midnight` | Black with blue. Saves power on screens that make their own light, like OLED |
+| `sogan`    | Cream with brown, like batik from Solo and Yogyakarta                        |
+| `rimba`    | Deep green. The word means jungle                                            |
+| `senja`    | Purple with orange. The word means dusk                                      |
+
+Until they choose, they see `auto`, so nothing changes in an app that has its own colors. To start with another theme, or
+to offer fewer, add this to your `config`:
+
+```tsx
+const config = {
+  relayUrl: "wss://relay.example.com",
+  metadata: { name: "My app", url: "https://app.example.com" },
+  chains: ["eip155:1"],
+  theme: { default: "midnight", choices: ["auto", "midnight", "senja"] },
+};
+```
+
+`choices: []` takes the choice away.
+
+- A theme colors only the windows. The buttons in your page keep the colors of your page.
+- Every theme but `auto` has all colors of its own, in place of yours. The radius and the font stay yours.
+- To change a color in all themes, or in one, set it on the window instead of on `:root`:
+
+```css
+.jabat-dialog {
+  --jabat-accent: #0f5bd7;
+  --jabat-accent-text: #ffffff;
+}
+
+.jabat-dialog[data-jabat-theme="midnight"] {
+  --jabat-surface: #05070d;
+}
+```
+
+All themes have the contrast that WCAG 2.2 asks for on level AA, and QR codes stay black on white in each.
+
+### Your own interface
 
 To build your own interface, call `connect()` and render `uri` as a QR code, or call
 `connect(wallet)` with one of the `wallets`, or `connect("passkey")`.

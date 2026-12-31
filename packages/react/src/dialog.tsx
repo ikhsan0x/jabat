@@ -1,5 +1,6 @@
 import { type ReactElement, type ReactNode, useId, useLayoutEffect, useRef } from "react";
 import { Glyph } from "./glyphs.tsx";
+import { useTheme } from "./theme-picker.tsx";
 
 interface DialogProps {
   readonly title: string;
@@ -25,6 +26,7 @@ export function Dialog({
 }: DialogProps): ReactElement {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const theme = useTheme();
 
   // A layout effect closes the dialog while it is still in the page. Only then can the browser
   // give focus back to the button that opened it.
@@ -38,6 +40,7 @@ export function Dialog({
     <dialog
       ref={ref}
       className={`jabat-dialog ${className}`}
+      data-jabat-theme={theme}
       aria-labelledby={titleId}
       closedby="any"
       onCancel={(event) => {

@@ -1,10 +1,11 @@
 import { type ExtensionWallet, JabatError } from "@jabat/core";
 import { type ReactElement, useEffect, useRef, useState } from "react";
 import { Dialog } from "./dialog.tsx";
-import { CopyButton, FingerprintTile, Pane, QrTile, Row, Tile } from "./parts.tsx";
+import { CopyButton, FingerprintTile, Pane, QrTile, Row, SettingsButton, Tile } from "./parts.tsx";
 import { useJabat, useJabatStore } from "./provider.tsx";
 import { QrCode } from "./qr-code.tsx";
 import { SignInDialog } from "./sign-in-pane.tsx";
+import { ThemePicker } from "./theme-picker.tsx";
 import { installAdvice, openInApp, type SuggestedWallet } from "./wallets/suggested-wallet.ts";
 import { useSuggestedWallets } from "./wallets/use-suggested-wallets.ts";
 
@@ -39,13 +40,15 @@ const PAIRING: Selection = { kind: "pairing" };
 const PASSKEY: Selection = { kind: "passkey" };
 
 function ConnectDialog({ onClose }: { readonly onClose: () => void }): ReactElement {
-  const { usesEthereum } = useJabatStore();
+  const { usesEthereum, theme } = useJabatStore();
   const { uri, wallet: connecting, passkeyWallet, wallets, error } = useJabat();
   const { connect, cancel, openPasskeyWallet } = useJabat();
   const suggestions = useSuggestedWallets(usesEthereum, wallets);
   const [selection, setSelection] = useState<Selection>(PAIRING);
   /** Narrow screens show either the list or the detail pane. Wide ones always show both. */
   const [isDetailOpen, setIsDetailOpen] = useState(false);
+  /** The settings take the place of the detail pane. What goes on there does not stop for them. */
+  const [areSettingsOpen, setAreSettingsOpen] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const detailRef = useRef<HTMLElement>(null);
 
@@ -59,6 +62,11 @@ function ConnectDialog({ onClose }: { readonly onClose: () => void }): ReactElem
     if (isDetailOpen && listRef.current?.offsetParent === null) detailRef.current?.focus();
   }, [isDetailOpen]);
 
+  useEffect(() => {
+    // The pane comes long after the button, so take the focus along.
+    if (areSettingsOpen) detailRef.current?.focus();
+  }, [areSettingsOpen]);
+
   const showPairing = (): void => {
     setSelection(PAIRING);
     // The code of the passkey wallet is its own, and not for anyone else to scan.
@@ -66,6 +74,7 @@ function ConnectDialog({ onClose }: { readonly onClose: () => void }): ReactElem
   };
 
   const choose = (next: Selection): void => {
+    setAreSettingsOpen(false);
     setIsDetailOpen(true);
     if (next.kind === "pairing") {
       showPairing();
@@ -84,27 +93,41 @@ function ConnectDialog({ onClose }: { readonly onClose: () => void }): ReactElem
   return (
     <Dialog
       title="Connect a wallet"
-      className={isDetailOpen ? "jabat-connect jabat-detail-open" : "jabat-connect"}
+      className={
+        isDetailOpen || areSettingsOpen ? "jabat-connect jabat-detail-open" : "jabat-connect"
+      }
       onClose={onClose}
       onBack={
-        isDetailOpen
-          ? () => {
-              setIsDetailOpen(false);
-              showPairing();
-            }
-          : undefined
+        areSettingsOpen
+          ? () => setAreSettingsOpen(false)
+          : isDetailOpen
+            ? () => {
+                setIsDetailOpen(false);
+                showPairing();
+              }
+            : undefined
+      }
+      end={
+        theme.choices.length > 0 && (
+          <SettingsButton
+            isOpen={areSettingsOpen}
+            onClick={() => setAreSettingsOpen(!areSettingsOpen)}
+          />
+        )
       }
     >
       <div ref={listRef} className="jabat-list">
         <WalletList
           installed={wallets}
           suggestions={suggestions}
-          selection={selection}
+          selection={areSettingsOpen ? null : selection}
           onChoose={choose}
         />
       </div>
       <section ref={detailRef} className="jabat-detail" aria-label="Details" tabIndex={-1}>
-        {selection.kind === "suggested" ? (
+        {areSettingsOpen ? (
+          <SettingsPane />
+        ) : selection.kind === "suggested" ? (
           <InstallPane wallet={selection.wallet} />
         ) : error ? (
           <Pane
@@ -141,7 +164,8 @@ function isWebsite(wallet: ExtensionWallet): boolean {
 interface WalletListProps {
   readonly installed: readonly ExtensionWallet[];
   readonly suggestions: readonly SuggestedWallet[];
-  readonly selection: Selection;
+  /** What the detail pane shows, if it is about a wallet. */
+  readonly selection: Selection | null;
   readonly onChoose: (selection: Selection) => void;
 }
 
@@ -164,7 +188,7 @@ function WalletList({
       tile={<Tile {...wallet} />}
       name={wallet.name}
       action={action}
-      isSelected={selection.kind === "suggested" && selection.wallet === wallet}
+      isSelected={selection?.kind === "suggested" && selection.wallet === wallet}
       onClick={() => onChoose({ kind: "suggested", wallet })}
     />
   );
@@ -188,7 +212,7 @@ function WalletList({
             tile={<FingerprintTile />}
             name="Fingerprint or face"
             note="Open or create a wallet"
-            isSelected={selection.kind === "passkey"}
+            isSelected={selection?.kind === "passkey"}
             onClick={() => onChoose(PASSKEY)}
           />
         )}
@@ -198,7 +222,7 @@ function WalletList({
             tile={<Tile {...wallet} />}
             name={wallet.name}
             note="Opens in a window"
-            isSelected={selection.kind === "installed" && selection.wallet.id === wallet.id}
+            isSelected={selection?.kind === "installed" && selection.wallet.id === wallet.id}
             onClick={() => onChoose({ kind: "installed", wallet })}
           />
         ))}
@@ -206,7 +230,7 @@ function WalletList({
           tile={<QrTile />}
           name="Phone wallet"
           note="QR code or link"
-          isSelected={selection.kind === "pairing"}
+          isSelected={selection?.kind === "pairing"}
           onClick={() => onChoose(PAIRING)}
         />
         <WalletGroup title="Installed" wallets={shownInstalled}>
@@ -217,7 +241,7 @@ function WalletList({
               name={wallet.name}
               // Some extensions are there twice, once for each kind of chain.
               {...(usesEthereum && usesSolana && !("provider" in wallet) && { note: "Solana" })}
-              isSelected={selection.kind === "installed" && selection.wallet.id === wallet.id}
+              isSelected={selection?.kind === "installed" && selection.wallet.id === wallet.id}
               onClick={() => onChoose({ kind: "installed", wallet })}
             />
           )}
@@ -254,6 +278,18 @@ function WalletGroup<T>({ title, wallets, children }: WalletGroupProps<T>): Reac
       <h3>{title}</h3>
       {wallets.map(children)}
     </section>
+  );
+}
+
+function SettingsPane(): ReactElement {
+  return (
+    <div className="jabat-pane jabat-settings">
+      <div className="jabat-text">
+        <h3>Theme</h3>
+        <p>How this window looks to you.</p>
+      </div>
+      <ThemePicker />
+    </div>
   );
 }
 
