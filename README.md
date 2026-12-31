@@ -18,6 +18,8 @@ other directly, and whoever carries the messages cannot read them.
 
 ## What it does
 
+- **[No API key](#no-api-key)**, no project id, and no account to create. An app needs only the address of a
+  relay, which you can run yourself.
 - **QR code and deep link pairing** between an app and any wallet that supports Jabat.
 - **Browser extension wallets** for Ethereum, through [EIP-6963](https://eips.ethereum.org/EIPS/eip-6963), and
   for Solana, through the [Wallet Standard](https://github.com/wallet-standard/wallet-standard), behind the
@@ -63,6 +65,23 @@ Apps also need a relay. Start one on your computer to try things out, and
 ```bash
 npx @jabat/relay
 ```
+
+## No API key
+
+Jabat asks for no API key, project id or account, in any of its packages. There is no company in between, so there is
+nothing to sign up for. All it needs from an app are addresses:
+
+- **Of a relay**, in `relayUrl`. It is the one that you started above, or run for your users. It asks for no key either.
+- **Of an RPC endpoint for each network**, in `rpcUrl`. This is optional. Without one, users can still connect, sign,
+  and approve what your app sends, but see no balance, tokens or names. Any endpoint will do, such as your own node or a
+  public one.
+
+Some RPC providers put a key of theirs into the address. That key is between you and them, and Jabat does not need it.
+If you use one, everyone who opens your page can read it, so let the provider limit it to your domain.
+
+Only one optional feature needs an account with someone else: if your
+[fingerprint wallet](packages/passkey#set-up-google-drive) keeps copies in Google Drive, Google wants an OAuth client id.
+It is not a secret, and the wallet works without it.
 
 ## Try the demo
 
