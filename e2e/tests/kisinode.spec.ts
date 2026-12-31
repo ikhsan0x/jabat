@@ -19,6 +19,8 @@ test.beforeEach(async ({ page, context, networks }) => {
   demo = new Demo(page);
   networks.kisinode.balances[KISINODE_ACCOUNT] = 20n * ETHER;
   networks.kisinode.gas = 782_700n;
+  // Nobody else has used the network yet.
+  networks.kisinode.nonce = 0;
   await installKisinode(context);
 });
 
