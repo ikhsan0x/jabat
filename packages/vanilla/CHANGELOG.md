@@ -1,5 +1,24 @@
 # @jabat/vanilla
 
+## 0.3.0
+
+### Minor Changes
+
+- c0f07db: Apps can use Kisinode (`eip155:5474`), a test network whose accounts have post-quantum keys. Its wallet appears in the
+  connect window, and connects, signs in, and sends KISI, tokens and batches. Addresses are shown as `kisi…`, and names that
+  end in `.kisi` work. `verifySignIn` accepts these accounts if you pass an RPC URL for the network.
+
+  `watchExtensions` leaves out extensions that cannot be used on any of the chains, and `JabatError` has the new code
+  `blocked`, for a wallet whose window the browser did not open.
+- 317a59c: Users can choose a theme for the windows: light, dark, `midnight`, `sogan`, `rimba` or `senja`. The button for it is at the
+  top of the window to connect and of the account window, and the browser remembers the choice. Until then, the windows look
+  like the app, as before. The new option `theme` sets another default, and `choices: []` takes the choice away.
+
+### Patch Changes
+
+- Updated dependencies [c0f07db]
+  - @jabat/core@0.3.0
+
 ## 0.2.0
 
 ### Patch Changes

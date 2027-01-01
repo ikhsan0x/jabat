@@ -37,8 +37,8 @@ carries the messages between your app and phone wallets, and cannot read them.
 The modal to connect lists, in this order:
 
 1. **Fingerprint or face**: your own wallet, if you set `passkeyWallet`.
-2. **Phone wallet**: pairing by QR code or link.
-3. **Kisinode**: the wallet of that network, if your app [uses it](#kisinode).
+2. **Kisinode**: the wallet of that network, if your app [uses it](#kisinode).
+3. **Phone wallet**: pairing by QR code or link.
 4. **Installed**: every extension that announces itself, known to Jabat or not. That is EIP-6963 for
    `eip155` chains, where `window.ethereum` stands in if none does, and the Wallet Standard for `solana`
    chains.
